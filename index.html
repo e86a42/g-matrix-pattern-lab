@@ -633,9 +633,10 @@ const ro=new ResizeObserver(()=>schedule());ro.observe(wrapEl);
 
 /* ---------- export ---------- */
 let DL=null;
-(async()=>{try{DL=await window.claude?.use?.('downloads');}catch(e){DL=null;}
- if(!DL){for(const id of['pngBtn','svgBtn'])document.getElementById(id).classList.add('hide');}})();
-async function save(filename,data){if(!DL){toast('이 화면에서는 저장할 수 없습니다');return;}
+(async()=>{try{DL=await window.claude?.use?.('downloads');}catch(e){DL=null;}})();
+function browserDownload(filename,data){const blob=data instanceof Blob?data:new Blob([data],{type:filename.endsWith('.svg')?'image/svg+xml':'application/octet-stream'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+async function save(filename,data){if(!DL){try{browserDownload(filename,data);toast(filename+' 저장');}catch(e){toast('저장하지 못했습니다');}return;}
  try{await DL.save({filename,data});toast(filename+' 저장');}catch(e){toast(e&&e.code==='declined'?'저장을 취소했습니다':'저장하지 못했습니다');}}
 const tag=()=>`gmatrix_${CMP.on&&getRef()?'compare_':''}${P.mode}_${P.dist}_${Math.round(P.cellW)}mm`;
 document.getElementById('pngBtn').onclick=()=>{const ppm=+document.getElementById('pngRes').value;buildLUT();buildGeo();
@@ -913,8 +914,7 @@ function renderLayerAlpha(lp,ppm,op){const saved=P,W=saved.lidW,H=saved.lidH;
 document.getElementById('alphaBtn').onclick=async()=>{const ppm=+document.getElementById('pngRes').value,ov=!!(P.ovOn&&P.ov);
  const c=renderLayerAlpha(ov?ovP(P):P,ppm,ov?P.ovOp:1),name=`gmatrix_${ov?'overlay':'pattern'}_only_${Math.round(P.cellW)}mm.png`;
  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
- if(DL){save(name,blob);return;}
- try{if(!window.ClipboardItem||!navigator.clipboard?.write)throw 0;await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('배경 없는 PNG를 클립보드에 복사했습니다');}catch(e){toast('이 화면에서는 저장·복사가 막혀 있습니다');}};
+ save(name,blob);};
 
 syncUI();
 setLogo(DEFAULT_LOGO).then(()=>schedule(),()=>schedule());
