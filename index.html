@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G-Matrix Pattern Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 조용하고 정밀한 작업 도구 — CMF 스튜디오의 패턴 실험대
+IDEA: 트렁크 윗면 가죽 샘플을 작업대 위에 펼쳐 놓고 와이어 메시를 조절하는 느낌
+PICTURE: 실측 비율(755×490mm)의 가죽 윗면 캔버스가 화면의 주인공
+COLOUR and TYPE: 딥 네이비 작업면 + 샴페인 실버 한 가지 강조, Inter + Noto Sans KR
+LAYOUT: 캔버스 왼쪽 크게, 아래 프롬프트, 오른쪽 접히는 파라미터 패널, 900px 이하에서는 위아래로 쌓음
+*/
+:root{color-scheme:dark;--bg:#0f121a;--panel:#161b26;--line:#262d3d;--ink:#e9e6df;--mute:#9aa0ad;--acc:#cdb98f;--acc2:#e7d9b6}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:18px max(2.4vw,16px) 10px}
+h1{font-size:24px;line-height:1.1;margin:0;font-weight:600;letter-spacing:-.01em}
+h2{font-size:15px;margin:0;font-weight:600}
+header p{margin:0;color:var(--mute);font-size:13px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:0 max(2.4vw,16px) 24px;align-items:start}
+.canvasWrap{position:relative;background:#0a0c12;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;justify-content:center;align-items:center;min-height:300px}
+canvas#view{display:block;max-width:100%;height:auto;cursor:crosshair;transform-origin:0 0}
+#vp{position:relative;overflow:hidden;max-width:100%;overscroll-behavior:contain}
+#cmpUI{position:absolute;inset:0;pointer-events:none}
+#cmpLine{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--acc2);box-shadow:0 0 0 1px rgba(0,0,0,.4);pointer-events:auto;cursor:ew-resize;touch-action:none}
+#cmpLine::before{content:"";position:absolute;top:0;bottom:0;left:-11px;width:24px}
+#cmpGrip{position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--acc);border:2px solid #141414;color:#141414;font:600 13px/26px Inter,sans-serif;text-align:center;cursor:ew-resize;touch-action:none}
+.ctag{position:absolute;top:8px;font-size:12px;padding:3px 8px;border-radius:6px;background:rgba(10,12,18,.75);color:var(--ink)}
+.ctag.l{left:8px}.ctag.r{right:8px}
+#panel.ovEdit{outline:2px solid var(--acc);outline-offset:-2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--line);border-radius:0;background:transparent}
+.seg button:last-child{border-right:0}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:#3a4458}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--acc);color:#151515;border-color:var(--acc)}
+button.primary{background:var(--acc);color:#141414;border-color:var(--acc);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.status{color:var(--mute);font-size:12px;margin-left:auto;white-space:nowrap}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.presets button{min-height:34px;padding:6px 10px;font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px}
+.card .head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.card .opts{display:flex;flex-wrap:wrap;gap:8px}
+.card .opts select{width:auto}
+textarea{width:100%;font:13px/1.55 Inter,system-ui,sans-serif;color:var(--ink);background:#0f131c;border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical}
+#prompt{min-height:150px}
+#basePrompt{min-height:64px;margin-top:6px}
+.sum{color:var(--mute);font-size:12.5px;margin:8px 0 0}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-height:calc(100vh - 20px);overflow:auto;position:sticky;top:10px}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border-bottom:0}
+summary{cursor:pointer;padding:12px 16px;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+";color:var(--mute)}
+details[open] summary::after{content:"–"}
+.ctl{padding:4px 16px 10px}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr) 74px;gap:8px;align-items:center;margin:6px 0}
+.row label{color:var(--mute);font-size:12.5px}
+.row.sel{grid-template-columns:92px minmax(0,1fr)}
+.num{display:flex;align-items:center;gap:3px}
+.num input{width:100%;font:12px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);background:#0f131c;border:1px solid var(--line);border-radius:7px;padding:5px 4px;text-align:right}
+.num span{color:var(--mute);font-size:11px;width:20px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+select,input[type=file]{width:100%;font:inherit;font-size:13px;color:var(--ink);background:#0f131c;border:1px solid var(--line);border-radius:8px;padding:7px}
+input[type=color]{width:100%;height:32px;border:1px solid var(--line);border-radius:8px;background:#0f131c;padding:2px}
+.chk{display:flex;gap:8px;align-items:center;margin:8px 0;color:var(--mute);font-size:12.5px}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.note{color:var(--mute);font-size:12px;margin:6px 0 2px}
+.hide{display:none!important}
+.canvasWrap.drop{outline:2px dashed var(--acc);outline-offset:-6px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#232a39;border:1px solid #3a4458;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none}}
+@media(max-width:600px){.row{grid-template-columns:80px minmax(0,1fr) 68px}h1{font-size:20px}.status{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>G-Matrix Pattern Lab</h1>
+  <p>트렁크 윗면 755 × 490 mm · 같은 마름모 셀의 스티치 메시를 파라미터로 변형하고, AI 렌더 프롬프트까지 바로 생성</p>
+</header>
+<div class="app">
+  <section class="stage">
+    <div class="canvasWrap" id="wrap"><div id="vp"><canvas id="view" width="1000" height="650" aria-label="패턴 미리보기"></canvas><div id="cmpUI" class="hide"><span class="ctag l">이전</span><span class="ctag r">현재</span><div id="cmpLine"><div id="cmpGrip" role="slider" tabindex="0" aria-label="비교 경계 위치" aria-valuemin="0" aria-valuemax="100">‹›</div></div></div></div></div>
+    <div class="bar">
+      <div class="seg" id="viewSeg"><button data-v="lid">트렁크 윗면</button><button data-v="flat">평면 패턴</button></div>
+      <div class="seg" id="zoomSeg"><button data-z="1">전체</button><button data-z="3">×3</button><button data-z="8">×8</button></div>
+      <button id="undoBtn" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button id="redoBtn" title="다시 실행 (Ctrl+Shift+Z)">↷</button>
+      <span class="status" id="status">렌더링 중…</span>
+    </div>
+    <div class="bar">
+      <button class="primary" id="copyImg">이미지 클립보드에 복사</button>
+      <button id="pngBtn">PNG 저장</button>
+      <select id="pngRes" aria-label="이미지 해상도" style="width:auto"><option value="2">2 px/mm</option><option value="4" selected>4 px/mm</option><option value="8">8 px/mm</option></select>
+      <button id="svgBtn" style="font-size:12px;min-height:34px">SVG</button>
+      <button id="alphaBtn" title="가죽 배경과 로고 없이 패턴만 투명 PNG로 저장 (해상도는 옆 px/mm 설정)">패턴만 투명 PNG</button>
+      <button id="loadImgBtn" title="이 도구에서 저장·복사한 PNG에서 설정과 프롬프트 불러오기">이미지에서 불러오기</button><input type="file" id="loadImgFile" accept="image/png,image/*" class="hide">
+      <button id="copyBtn">설정 복사</button>
+      <button id="resetBtn">초기화</button>
+    </div>
+    <div class="bar">
+      <button id="cmpBtn" title="왼쪽에 이전 패턴, 오른쪽에 현재 패턴">◐ 반반 비교</button>
+      <select id="cmpSrc" aria-label="비교 기준" style="width:auto" class="hide"><option value="pin">고정한 기준</option><option value="prev">직전 설정</option></select>
+      <button id="pinBtn" title="지금 패턴을 왼쪽 비교 기준으로 고정">지금 패턴을 기준으로 고정</button>
+      <button id="swapBtn" class="hide" title="고정한 기준과 현재 설정을 서로 바꿈">기준 ↔ 현재 바꾸기</button>
+      <span class="status" id="cmpInfo"></span>
+    </div>
+    <div class="presets" id="presets"></div>
+    <p class="note">캔버스 위에서 마우스 휠로 확대·축소(커서 위치 기준), 휠을 누른 채 끌면 이동합니다. 확대 상태에서 클릭하면 그 지점을 중심으로 봅니다. 숫자 칸에 값을 직접 입력할 수도 있습니다.</p>
+    <p class="note">이 도구에서 저장·복사한 PNG를 Ctrl+V(⌘V)로 붙여넣거나 캔버스에 끌어다 놓으면, 그 이미지의 파라미터와 프롬프트를 그대로 불러옵니다. 예전 프롬프트 문장을 붙여넣거나 프롬프트 칸에 넣고 「프롬프트로 설정 복원」을 눌러도 설정을 되살립니다(이 브라우저에서 복사한 기록이 있으면 정확히, 없으면 문장에서 추정).</p>
+
+    <div class="card" id="promptCard">
+      <div class="head">
+        <h2>AI 렌더 프롬프트 (비즈컴용)</h2>
+        <div class="opts">
+          <select id="shot" aria-label="샷 종류"><option value="full">전체 샷</option><option value="three">3/4 뷰</option><option value="close">표면 클로즈업</option><option value="logo">로고 주변</option></select>
+          <select id="intensity" aria-label="패턴 강도"><option value="faint">약하게</option><option value="subtle">은은하게</option><option value="balanced">보통</option><option value="bold">선명하게</option></select>
+          <button id="refreshPrompt" title="현재 설정으로 프롬프트 다시 생성">↻ 새로고침</button>
+          <button id="restorePrompt" title="프롬프트 칸에 붙여넣은 예전 프롬프트로 패턴 설정 되살리기">프롬프트로 설정 복원</button>
+          <button class="primary" id="copyPrompt">프롬프트 클립보드에 복사</button>
+        </div>
+      </div>
+      <div class="opts" style="margin-bottom:8px">
+        <label class="chk" style="margin:0"><input type="checkbox" id="keepView">기존 렌더 시점·형태 유지 (이미지 → 이미지)</label>
+        <label class="chk" style="margin:0"><input type="checkbox" id="useRef">패턴 PNG를 레퍼런스로 함께 넣음</label>
+      </div>
+      <textarea id="prompt" aria-label="생성된 프롬프트"></textarea>
+      <p class="sum" id="promptSum"></p><p class="sum hide" id="restoreInfo" style="color:var(--acc2)"></p><p class="sum hide" id="dirtyNote">직접 수정한 내용을 유지하고 있습니다. ↻ 새로고침을 누르면 현재 설정으로 다시 생성합니다.</p>
+      <details style="border:0;margin-top:6px"><summary style="padding:6px 0;font-size:13px">기본 트렁크 문장 편집</summary>
+        <textarea id="basePrompt" aria-label="기본 트렁크 문장"></textarea>
+        <p class="note">모든 프롬프트 앞에 들어가는 트렁크 설명입니다. 비우면 기본 문장을 씁니다.</p>
+      </details>
+    </div>
+  </section>
+  <aside id="panel"></aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<svg id="measure" width="0" height="0" style="position:absolute;left:-9999px;top:-9999px" aria-hidden="true"></svg>
+<script>
+{
+const DEFAULT_LOGO=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 841.89 595.28"><path d="M439.08,276.09c8.84-1.45,15.5-2.84,28.09-5.86.45-.11.45-.22-.06-.28-5.54-.33-10.24-.67-13.54-.95-.78-.06-.84-.33-.5-.78.9-1.12,1.85-1.34,4.2-1.34,2.18,0,7.67.06,13.21.11,10.97.06,21.77-2.73,35.25-7.19.17-.06.11-.17-.06-.17-18.86.45-41.74.67-45.44.67-.56,0-.5-.39-.11-.84.84-1,1.79-1.51,4.92-1.73,4.36-.33,41.57-2.12,47.67-2.34,7.22-.28,11.64-1.39,17.57-5.91,1.73-1.28,4.03-3.23,6.1-5.3.34-.33.34-.56-.28-.5-11.3,1-68.88,6.36-71.57,6.69-4.92.61-7.16,1.95-9.01,4.85-6.1,9.48-8.78,14.11-16.73,20.41-.34.28-.34.56.28.45ZM422.74,278.26c-.11,0-.28,0-.56-.17-11.02-6.58-22.27-16.73-24.56-28.56-.78-4.46.9-5.3,3.69-6.3,5.04-1.84,16.62-5.41,21.43-5.41s16.39,3.57,21.43,5.41c2.8,1,4.48,1.84,3.69,6.3-2.29,11.82-13.54,21.98-24.56,28.56-.28.17-.45.17-.56.17ZM406.4,276.09c.62.11.62-.17.28-.45-7.95-6.3-10.63-10.93-16.73-20.41-1.85-2.9-4.08-4.24-9.01-4.85-2.69-.33-60.26-5.69-71.57-6.69-.62-.06-.62.17-.28.5,2.07,2.06,4.36,4.02,6.1,5.3,5.93,4.52,10.35,5.63,17.57,5.91,6.1.22,43.31,2.01,47.67,2.34,3.13.22,4.08.73,4.92,1.73.39.45.45.84-.11.84-3.69,0-26.58-.22-45.44-.67-.17,0-.22.11-.06.17,13.49,4.46,24.28,7.25,35.25,7.19,5.54-.06,11.02-.11,13.21-.11,2.35,0,3.3.22,4.2,1.34.34.45.28.73-.5.78-3.3.28-8,.61-13.54.95-.5.06-.5.17-.06.28,12.59,3.01,19.25,4.41,28.09,5.86ZM422.74,281.78c.17,0,.45-.06.67-.17,13.54-6.75,19.86-12.94,27.81-25.77,2.97-4.91,4.64-7.42,11.86-8.48,11.3-1.62,62.33-5.19,72.41-6.58,4.31-.61,5.48-1.28,7.5-3.4.34-.33.34-.61-.28-.56-1.29.11-52.21,2.29-82.76,3.4-7.5.39-9.74.22-16-1.84-9.29-2.84-17.68-4.8-21.21-4.8s-11.92,1.95-21.21,4.8c-6.27,2.06-8.51,2.23-16,1.84-30.55-1.12-81.47-3.29-82.76-3.4-.62-.06-.62.22-.28.56,2.01,2.12,3.19,2.79,7.5,3.4,10.07,1.39,61.1,4.96,72.41,6.58,7.22,1.06,8.9,3.57,11.86,8.48,7.95,12.83,14.27,19.02,27.81,25.77.22.11.5.17.67.17Z"/><path d="M440.9,250.67c-.78-.41-1.61-.64-1.61-1.36,0-.35.34-.64,1-.64s1.33.24,1.89.49l.18-.94c-.53-.18-1.21-.33-1.97-.33-1.64,0-2.54.73-2.54,1.74s.71,1.51,1.68,1.96c.86.4,1.57.65,1.57,1.28,0,.47-.37.78-1.09.78-.68,0-1.4-.24-1.97-.49l-.1,1.1c.27.08,1.32.26,2.11.26,1.32,0,2.5-.64,2.5-1.8s-.83-1.6-1.66-2.04ZM414.76,248.83l-.22-.81h-4.52l-.15.38.28.14c.19.09.24.21.24.43v5.4h4.37v-.82h-2.97v-2.07h2.57v-.79h-2.57v-1.86h2.97ZM431.79,250.67c-.78-.41-1.61-.64-1.61-1.36,0-.35.34-.64,1-.64s1.33.24,1.89.49l.18-.94c-.53-.18-1.21-.33-1.97-.33-1.64,0-2.49.73-2.49,1.74s.66,1.51,1.63,1.96c.86.4,1.57.65,1.57,1.28,0,.47-.37.78-1.09.78-.68,0-1.4-.24-1.97-.49l-.1,1.1c.27.08,1.32.26,2.11.26,1.32,0,2.5-.64,2.5-1.8s-.83-1.6-1.66-2.04ZM434.41,248.4l.28.14c.21.11.25.21.25.43v5.4h1.4v-6.35h-1.77l-.16.38ZM427.8,248.83l-.22-.81h-4.52l-.15.38.28.14c.19.09.24.21.24.43v5.4h4.37v-.82h-2.97v-2.07h2.57v-.79h-2.57v-1.86h2.97ZM420.64,252.33l-3.41-4.31h-1.34l-.16.38.28.14c.21.11.25.21.25.41v5.42h1v-4.11l3.27,4.11h1.12v-6.35h-1v4.31ZM406.62,251.36l.62.26c.18.08.25.17.25.38v1.42c-.27.14-.62.26-1.02.24-1.21-.05-2.1-1.02-2.1-2.44s.8-2.53,2.17-2.53c.34,0,1.09.08,1.88.72l.28-1.04c-.93-.4-1.48-.49-2.19-.52-1.97-.05-3.61,1.05-3.61,3.38,0,2.09,1.46,3.27,3.38,3.27,1.42,0,2.28-.47,2.48-.64v-2.88h-2.01l-.15.37Z"/><path d="M535.57,330.5c-6.01,3.22-14.13,7.05-19.52,7.9-1,.16-1.4-.11-1.23-1.03.04-.21.11-.46.22-.78.21-.63.38-.84.82-1.02,5.46-2.22,11.65-5.03,15.7-7.78,1.1-.74,1.2-1.54.18-2.31l-.24-.17c-1.31-.93-2.61-1.09-4.77-.62-3.96.85-11.75,4.52-14.86,9.42-.46.72-.64,1.02-.75,1.06-2.44.99-5.01,1.87-8.05,2.64-1.05.27-2.08-.25-1.58-1.74.64-1.89,1.54-3.64,2.66-5.23.78-1.1.95-1.66.56-2.62-.13-.33-.3-.63-.49-.88-.56-.74-1.13-.85-2.18-.53-4.09,1.22-8.07,3.02-11.83,5.45-.41.26-.49.21-.25-.16,2.13-3.31,2.5-4.49.43-5.93-.56-.39-.97-.43-1.14-.17-.37.58-.75,1.17-1.15,1.75-.19.28-.29.37-.55.47-3.65,1.47-7.34,2.93-12.53,5.21-.2.09-.29-.06-.11-.2,10.32-8.72,17.04-17.09,19.01-23.69,2.28-7.68-2.46-9.48-9.23-6.43-4.22,1.91-9.25,5.35-12.19,8.18-.68.65-.67.98.08.99.12,0,.25,0,.38,0,.7-.05,1.08-.25,1.83-.85,3.32-2.71,6.94-4.78,10.8-6.38,1.92-.79,3.1-1.02,3.78-.32.64.67.69,2.07.02,3.95-1.66,4.69-7.43,11.92-13.08,17.7-5.77,5.9-12.11,11.07-17.55,13.09-4.64,1.72-6.79.56-4.85-5.09,3.99-11.58,15.7-25.1,26.78-30.83.4-.21.39-.43-.11-.5-.42-.06-.86-.09-1.31-.11-.4-.01-.74.05-1.19.26-11.68,5.65-23.02,18.32-27.46,29.73-2.02,5.2-1.51,8.25,1.63,9.59,3.24,1.39,7.25.17,12.5-2.19,7.43-3.34,14.47-7.09,21.82-10.48.17-.08.28.04.14.21-2,2.45-4.58,4.96-7.5,7.24-.7.55-.83,1.05-.29,2.01.09.16.19.32.31.47.42.58.78.6,1.43.16,5.93-3.93,11.96-7.09,18.06-9.49.57-.23.71-.05.46.58-.67,1.68-1.27,3.37-1.82,5.05-.44,1.34-.39,2.17.2,3.21.15.26.33.52.55.78.62.74,1.51.95,3.6.39,3.25-.88,6.17-1.86,8.59-2.81.15-.06.2-.02.17.13-.06.39-.1.78-.1,1.2,0,1.92.93,2.53,3.06,2.24,4.79-.66,12.98-3.71,19.95-7.59,1.03-.58,1.51-1.01,2.17-2.02.16-.24.3-.47.44-.71.29-.51.08-.67-.43-.39ZM516.7,332.76c2.5-3.04,7.23-5.39,10.4-5.63,1.33-.1,2,.37,1.3.75-3.75,2.02-7.58,3.77-11.52,5.38-.53.22-.61.03-.18-.5Z"/><path d="M395.49,330.5c-6.01,3.22-14.13,7.05-19.52,7.9-1,.16-1.4-.11-1.23-1.03.04-.21.11-.46.22-.78.21-.63.38-.84.82-1.02,5.46-2.22,11.65-5.03,15.7-7.78,1.1-.74,1.2-1.54.18-2.31l-.24-.17c-1.31-.93-2.61-1.09-4.77-.62-3.96.85-11.75,4.52-14.86,9.42-.46.72-.64,1.02-.75,1.06-2.44.99-5.01,1.87-8.05,2.64-1.05.27-2.08-.25-1.58-1.74.64-1.89,1.54-3.64,2.66-5.23.78-1.1.95-1.66.56-2.62-.13-.33-.3-.63-.49-.88-.56-.74-1.13-.85-2.18-.53-4.09,1.22-8.07,3.02-11.83,5.45-.41.26-.49.21-.25-.16,2.13-3.31,2.5-4.49.42-5.93-.56-.39-.97-.43-1.14-.17-.36.58-.75,1.17-1.15,1.75-.19.28-.29.37-.55.47-3.65,1.47-7.34,2.93-12.53,5.21-.2.09-.29-.06-.11-.2,10.32-8.72,17.04-17.09,19.01-23.69,2.28-7.68-2.46-9.48-9.23-6.43-4.22,1.91-9.25,5.35-12.19,8.18-.68.65-.67.98.08.99.12,0,.25,0,.37,0,.7-.05,1.08-.25,1.83-.85,3.32-2.71,6.94-4.78,10.8-6.38,1.92-.79,3.1-1.02,3.78-.32.64.67.69,2.07.02,3.95-1.66,4.69-7.43,11.92-13.08,17.7-5.77,5.9-12.11,11.07-17.55,13.09-4.64,1.72-6.79.56-4.85-5.09,3.99-11.58,15.7-25.1,26.78-30.83.4-.21.39-.43-.11-.5-.42-.06-.86-.1-1.31-.11-.4-.01-.74.05-1.19.26-11.68,5.65-23.02,18.32-27.46,29.73-2.02,5.2-1.51,8.25,1.63,9.59,3.24,1.39,7.25.17,12.5-2.19,7.43-3.34,14.47-7.09,21.82-10.48.17-.08.28.04.14.21-2,2.45-4.58,4.96-7.5,7.24-.7.55-.83,1.05-.29,2.01.09.16.19.32.31.47.42.58.78.6,1.43.16,5.94-3.93,11.96-7.09,18.06-9.49.57-.23.71-.05.46.58-.67,1.68-1.27,3.37-1.82,5.05-.44,1.34-.39,2.17.2,3.21.15.26.33.52.55.78.62.74,1.51.95,3.6.39,3.25-.88,6.17-1.86,8.58-2.8.15-.06.2-.02.17.13-.06.39-.1.78-.1,1.2,0,1.92.93,2.53,3.06,2.24,4.79-.66,12.98-3.71,19.95-7.59,1.03-.58,1.51-1.01,2.17-2.02.16-.24.3-.47.44-.71.29-.51.08-.67-.43-.39ZM376.61,332.76c2.5-3.04,7.23-5.39,10.4-5.63,1.33-.1,2,.37,1.3.75-3.75,2.02-7.58,3.77-11.52,5.38-.53.22-.61.03-.18-.5Z"/><path d="M433.45,325.71c1.57-2.17,2.16-2.5,4.28-4.25,5.93-5.13,8.7-9.84,10.34-14.14.25-.66.31-.92.21-1.61-.31-2.24-1.16-2.61-2.81-.7-4.28,4.95-10.43,13.12-15.56,20.01-1.13,1.52-1.91,2.23-2.45,2.66-1.67,1.34-3.37,2.57-5.07,3.69-.48.36-.5.24-.09-.32,1.07-1.45.93-1.99-.66-2.86-.26-.14-.26-.26.03-.4.27-.14.55-.27.84-.41.69-.33.7-.74-.2-1.39-2.08-1.52-4.02-1.11-5.86-.51-5.74,1.88-9.85,4.89-12.32,9.04-1.89,3.17-1.52,5.09-.11,6.13,1.48,1.09,3.41.83,4.27.62,4.48-1.09,9.15-4.03,12.63-7.34,0,0,.12-.07.34-.21,1.2-.74,2.36-1.44,3.51-2.09.16-.09.26.03.15.18-1.3,1.76-2.59,3.52-3.87,5.28-.26.35-.48.52-.91.68-.62.24-1.23.48-1.82.72-.52.21-.64.46-.19.71.17.1.37.2.6.32.35.18.34.29.09.63-4.34,5.9-8.51,11.63-12.73,17.54-1.06,1.49-2.36,3.32-2.1,6.17.06.61.38.82,1.24.48,6.44-2.49,13.21-7.69,20.29-15.58,2.2-2.45,2.97-3.72,1.66-6.71-.37-.84-.81-1.58-1.34-2.24-.45-.57-.45-.94.36-1.35,4.42-2.29,8.88-4.6,13.26-6.94,1.19-.64,1.77-.97,2.58-1.99.21-.27.4-.53.56-.78.52-.88-.08-1.09-.84-.7-4.71,2.4-9.38,4.67-14.12,6.74-.55.24-.71,0-.36-.5,2.06-2.85,4.12-5.7,6.18-8.55ZM419.39,328.88c-.23.11-.47.23-.7.36-.73.39-.68.68-.12,1.11,1.17.88.55,1.65.07,2.16-3.23,3.43-8.5,6.77-11.38,7.02-1.47.13-1.73-.57-1.06-2.01,1.1-2.36,3.14-4.5,5.79-6.28,2.54-1.72,5.76-3.11,7.35-2.74.34.08.31.26.05.38ZM423.9,346.31c-3.28,4.36-9.09,10.59-14.25,13.44-.27.15-.64.19-.53-.25.1-.41.69-1.22,1.29-2.04,3.81-5.26,7.63-10.52,11.44-15.77.56-.78.96-.86,1.52-.25,1.97,2.16,1.37,3.75.53,4.87Z"/></svg>`;
+const BASE_DEF='Luxury trunk in deep navy nappa leather, soft padded rounded edges, two parallel champagne-silver metal trims with a sharp V line on the front';
+const DEF={view:'lid',zoom:1,zx:.5,zy:.5,lidW:755,lidH:490,radius:75,
+ mode:'wire',cellW:154,ratio:3.2,bond:.08,round:.035,curve:0,gap:2.0,rot:0,offX:0,offY:0,
+ wireW:.75,lineOp:.6,wireDouble:false,wireSep:1.4,
+ ovOn:false,ovOp:1,ov:null,ovFollow:true,ovSel:'cross',ovDir:'both',ovN:2,ovStep:1,ovCX:.5,ovCY:.5,
+ edgeW:22,edgeDark:.45,edgeLight:0,dome:0,
+ negGrad:false,gradRange:10,gradMin:.25,gradCurve:1,gradCut:.15,
+ dbW:1.6,dbDepth:.45,dbSoft:.35,dbShoulder:.3,dbTone:.22,dbDouble:false,dbSep:2.2,
+ relOn:false,relDir:'x',relStart:.35,relEnd:1,relBreak:.8,relFade:.5,relSeed:7,
+ stitchOn:true,stLen:3.5,stGap:1.0,stShape:'round',stSlant:0,stStag:true,stHoles:true,stHoleD:.45,stShade:.6,
+ pitch:2.0,dia:1.1,grid:'hex',perfDouble:false,perfSep:2.4,perfStag:true,negStyle:'band',bandW:3.2,dblOff:1.5,dblW:1.2,reach:.45,maxDia:2.1,
+ echo1:.13,echo2:.24,echoW:.35,echoOp:.32,depth:.09,
+ dist:'full',fade:'none',fadeAmt:1,inset:0,insetSoft:0,accCells:3,accRows:4,accX:.5,accY:.66,accTip:.06,scCenter:1,scTiers:3,scPer:2,
+ leather:'#1c2132',lineCol:'#b6b2aa',holeCol:'#05060a',grain:.3,
+ logoOn:true,logoX:.5,logoY:.46,logoW:110,logoCol:'#cfcbc3',trim:true,trimShape:'contour',margin:8,
+ shot:'full',intensity:'subtle',basePrompt:'',keepView:true,useRef:true};
+const PRESETS={'V1 Stitch':{mode:'wire',dist:'full'},'Saddle Stitch':{mode:'wire',dist:'full',stShape:'taper',stSlant:22,stLen:4,stGap:.6,wireW:1.1},'V2 Relief':{mode:'relief',dist:'full'},'V8 Deboss Release':{mode:'deboss',dist:'full',cellW:118,ratio:2.4,relOn:true},'V3 Perforation':{mode:'perfline',pitch:2.6,dia:1.2,dist:'full'},
+ 'V3-B Double Perforation':{mode:'perfline',perfDouble:true,perfSep:2.4,pitch:2.4,dia:1.0,dist:'full'},
+ 'V4-A Solid Band':{mode:'negative',negStyle:'band',pitch:2.0,dia:1.1,dist:'full'},'V4-B Double Line':{mode:'negative',negStyle:'double',pitch:1.6,dia:.9,dist:'full'},
+ 'V4-C Graded Band':{mode:'negative',negStyle:'band',negGrad:true,pitch:2.2,dia:1.5,bandW:2.4,gradRange:12,gradMin:.2,gradCurve:1,dist:'full'},
+ 'V5 Halftone':{mode:'halftone',pitch:2.4,maxDia:2.1,dist:'full'},'V6 Echo Lens':{mode:'echo',dist:'full'},
+ 'V7 Scaled':{mode:'wire',dist:'scaled',cellW:192},'Accent Point':{mode:'wire',dist:'accent',cellW:128},
+ 'Accent Double Stitch':{mode:'wire',dist:'accent',cellW:128,wireDouble:true,wireW:.5,accY:.7}};
+let P;try{P=Object.assign({},DEF,JSON.parse(localStorage.getItem('gmatrix-lab')||'{}'))}catch(e){P=Object.assign({},DEF)}
+const isHole=m=>m==='perfline'||m==='negative'||m==='halftone';
+const pc={sc:100,u:'%'};
+const stS=()=>P.mode==='wire'&&P.stitchOn;
+var OV_EDITING=false;
+const C=[
+ ['오버레이 · 바탕 선 따라가기',[
+  {k:'ovFollow',l:'바탕 패턴 선 위에만 생성',chk:1},
+  {k:'ovSel',l:'선 고르기',opt:[['cross','교차하는 대각선 (중심 기준)'],['all','모든 선 (간격 선택)']],s:()=>P.ovFollow},
+  {k:'ovDir',l:'방향',opt:[['both','양방향 (X)'],['pos','↘ 방향만'],['neg','↗ 방향만']],s:()=>P.ovFollow},
+  {k:'ovN',l:'선 개수 (방향별)',min:1,max:12,st:1,u:'줄',s:()=>P.ovFollow&&P.ovSel==='cross'},
+  {k:'ovStep',l:'선 간격',min:1,max:6,st:1,u:'칸',s:()=>P.ovFollow},
+  {k:'ovCX',l:'교차 중심 가로',min:0,max:1,st:.005,...pc,s:()=>P.ovFollow&&P.ovSel==='cross'},
+  {k:'ovCY',l:'교차 중심 세로',min:0,max:1,st:.005,...pc,s:()=>P.ovFollow&&P.ovSel==='cross'}],()=>OV_EDITING],
+ ['구조',[
+  {k:'cellW',l:'셀 가로',min:20,max:1200,st:.5,u:'mm'},{k:'ratio',l:'가로 : 세로',min:1,max:8,st:.05,u:':1'},
+  {k:'bond',l:'결합부 길이',min:0,max:.3,st:.005,...pc},{k:'gap',l:'결합부 간격',min:0,max:10,st:.1,u:'mm'},
+  {k:'round',l:'모서리 둥글기',min:0,max:.15,st:.001,...pc},{k:'curve',l:'직선 ↔ 곡선',min:0,max:1,st:.01,...pc},
+  {k:'rot',l:'패턴 회전',min:-90,max:90,st:.5,u:'°'},{k:'offX',l:'가로 이동',min:-200,max:200,st:.5,u:'mm'},{k:'offY',l:'세로 이동',min:-200,max:200,st:.5,u:'mm'}]],
+ ['표현 방식',[
+  {k:'mode',l:'방식',opt:[['wire','스티치'],['relief','엠보싱'],['perfline','선 따라 타공'],['negative','전체 타공 · 선만 비움'],['halftone','하프톤 타공'],['echo','동심 스티치'],['deboss','형압 (눌러 찍기)']]},
+  {k:'wireW',l:'스티치 굵기',min:.1,max:4,st:.05,u:'mm',s:()=>['wire','echo'].includes(P.mode)},
+  {k:'lineOp',l:'선 진하기',min:.05,max:1,st:.01,...pc,s:()=>['wire','echo'].includes(P.mode)},
+  {k:'wireDouble',l:'두 줄 스티치',chk:1,s:()=>P.mode==='wire'},
+  {k:'wireSep',l:'두 줄 간격',min:.3,max:8,st:.05,u:'mm',s:()=>P.mode==='wire'&&P.wireDouble},
+  {k:'stitchOn',l:'바늘땀 모양 표시',chk:1,s:()=>P.mode==='wire'},
+  {k:'stLen',l:'땀 길이',min:.5,max:12,st:.1,u:'mm',s:stS},
+  {k:'stGap',l:'땀 간격',min:0,max:8,st:.05,u:'mm',s:stS},
+  {k:'stShape',l:'땀 모양',opt:[['round','둥글게 말린 실땀'],['taper','양끝 뾰족 (새들)']],s:stS},
+  {k:'stSlant',l:'땀 기울기',min:-45,max:45,st:.5,u:'°',s:stS},
+  {k:'stStag',l:'두 줄 땀 엇갈리게',chk:1,s:()=>stS()&&P.wireDouble},
+  {k:'stHoles',l:'바늘 구멍 표시',chk:1,s:stS},
+  {k:'stHoleD',l:'바늘 구멍 지름',min:.1,max:2,st:.05,u:'mm',s:()=>stS()&&P.stHoles},
+  {k:'stShade',l:'실 입체감',min:0,max:1,st:.01,...pc,s:stS},
+  {k:'depth',l:'엠보 깊이',min:.01,max:.3,st:.005,sc:100,u:'',s:()=>P.mode==='relief'},
+  {k:'echo1',l:'안쪽 선 1',min:.02,max:.48,st:.005,...pc,s:()=>P.mode==='echo'},
+  {k:'echo2',l:'안쪽 선 2',min:0,max:.48,st:.005,...pc,s:()=>P.mode==='echo'},
+  {k:'echoW',l:'안쪽 선 굵기',min:.1,max:3,st:.05,u:'mm',s:()=>P.mode==='echo'},
+  {k:'echoOp',l:'안쪽 진하기',min:.05,max:1,st:.01,...pc,s:()=>P.mode==='echo'},
+  {k:'negStyle',l:'비우는 방식',opt:[['band','한 줄 띠'],['double','두 줄 선']],s:()=>P.mode==='negative'},
+  {k:'bandW',l:'띠 폭',min:.3,max:15,st:.1,u:'mm',s:()=>P.mode==='negative'&&P.negStyle==='band'},
+  {k:'dblOff',l:'두 줄 간격',min:.3,max:8,st:.05,u:'mm',s:()=>P.mode==='negative'&&P.negStyle==='double'},
+  {k:'dblW',l:'두 줄 굵기',min:.2,max:5,st:.05,u:'mm',s:()=>P.mode==='negative'&&P.negStyle==='double'},
+  {k:'reach',l:'하프톤 범위',min:.05,max:.5,st:.01,...pc,s:()=>P.mode==='halftone'},
+  {k:'dbW',l:'형압 선 폭',min:.2,max:8,st:.05,u:'mm',s:()=>P.mode==='deboss'},
+  {k:'dbDepth',l:'형압 깊이',min:.05,max:1.5,st:.01,u:'mm',s:()=>P.mode==='deboss'},
+  {k:'dbSoft',l:'모서리 부드러움',min:0,max:1,st:.01,...pc,s:()=>P.mode==='deboss'},
+  {k:'dbShoulder',l:'가장자리 솟음',min:0,max:1,st:.01,...pc,s:()=>P.mode==='deboss'},
+  {k:'dbTone',l:'눌린 부분 톤',min:0,max:.6,st:.01,...pc,s:()=>P.mode==='deboss'},
+  {k:'dbDouble',l:'두 줄 형압',chk:1,s:()=>P.mode==='deboss'},
+  {k:'dbSep',l:'두 줄 간격',min:.4,max:10,st:.05,u:'mm',s:()=>P.mode==='deboss'&&P.dbDouble}]],
+ ['타공',[
+  {k:'pitch',l:'타공 간격',min:.6,max:10,st:.05,u:'mm'},{k:'dia',l:'구멍 지름',min:.2,max:5,st:.05,u:'mm',s:()=>P.mode!=='halftone'},
+  {k:'maxDia',l:'최대 지름',min:.3,max:6,st:.05,u:'mm',s:()=>P.mode==='halftone'},
+  {k:'perfDouble',l:'두 줄 타공',chk:1,s:()=>P.mode==='perfline'},
+  {k:'perfSep',l:'두 줄 간격',min:.4,max:12,st:.05,u:'mm',s:()=>P.mode==='perfline'&&P.perfDouble},
+  {k:'perfStag',l:'두 줄 구멍 엇갈리게',chk:1,s:()=>P.mode==='perfline'&&P.perfDouble},
+  {k:'grid',l:'배열',opt:[['hex','육각 (엇갈림)'],['square','정사각']],s:()=>P.mode!=='perfline'},
+  {k:'negGrad',l:'선 쪽으로 갈수록 구멍 작아짐',chk:1,s:()=>P.mode==='negative'},
+  {k:'gradRange',l:'변화 거리',min:.5,max:60,st:.1,u:'mm',s:()=>P.mode==='negative'&&P.negGrad},
+  {k:'gradMin',l:'선 근처 크기',min:0,max:1,st:.01,...pc,s:()=>P.mode==='negative'&&P.negGrad},
+  {k:'gradCurve',l:'변화 곡선',min:.25,max:4,st:.05,u:'ˣ',s:()=>P.mode==='negative'&&P.negGrad},
+  {k:'gradCut',l:'최소 구멍',min:0,max:2,st:.05,u:'mm',s:()=>P.mode==='negative'&&P.negGrad}],()=>isHole(P.mode)],
+ ['분포 · 영역',[
+  {k:'dist',l:'분포',opt:[['full','전체'],['accent','포인트 (일부)'],['scaled','단계별 크기 변화']]},
+  {k:'accCells',l:'포인트 칸 수',min:1,max:10,st:1,u:'칸',s:()=>P.dist==='accent'},{k:'accRows',l:'스티치 줄 수',min:2,max:12,st:1,u:'줄',s:()=>P.dist==='accent'},
+  {k:'accX',l:'가로 위치',min:0,max:1,st:.005,...pc,s:()=>P.dist==='accent'},{k:'accY',l:'세로 위치',min:0,max:1,st:.005,...pc,s:()=>P.dist==='accent'},
+  {k:'accTip',l:'끝점 위치',min:0,max:.45,st:.005,...pc,s:()=>P.dist==='accent'},
+  {k:'scCenter',l:'가운데 셀',min:1,max:6,st:1,u:'칸',s:()=>P.dist==='scaled'},{k:'scPer',l:'단계당 셀',min:1,max:8,st:1,u:'칸',s:()=>P.dist==='scaled'},
+  {k:'scTiers',l:'단계 수',min:2,max:5,st:1,u:'단',s:()=>P.dist==='scaled'},
+  {k:'fade',l:'페이드',opt:[['none','없음'],['edge','가장자리 → 안쪽'],['center','가운데 → 바깥'],['side','양 끝 → 가운데']]},
+  {k:'fadeAmt',l:'페이드 강도',min:0,max:1,st:.01,...pc,s:()=>P.fade!=='none'},
+  {k:'relOn',l:'사이드로 갈수록 패턴 풀림',chk:1},
+  {k:'relDir',l:'풀리는 방향',opt:[['x','좌우 양 끝'],['y','앞뒤'],['xy','가장자리 전체']],s:()=>P.relOn},
+  {k:'relStart',l:'풀림 시작',min:0,max:1,st:.01,...pc,s:()=>P.relOn},
+  {k:'relEnd',l:'완전히 풀림',min:.05,max:1.3,st:.01,...pc,s:()=>P.relOn},
+  {k:'relBreak',l:'선 끊김',min:0,max:1,st:.01,...pc,s:()=>P.relOn},
+  {k:'relFade',l:'흐려짐',min:0,max:1,st:.01,...pc,s:()=>P.relOn},
+  {k:'relSeed',l:'끊김 배치',min:1,max:99,st:1,u:'',s:()=>P.relOn&&P.relBreak>0},
+  {k:'inset',l:'가장자리 여백',min:0,max:120,st:.5,u:'mm'},{k:'insetSoft',l:'여백 부드럽게',min:0,max:80,st:.5,u:'mm',s:()=>P.inset>0}]],
+ ['로고 · 트림',[
+  {k:'logoOn',l:'로고 표시',chk:1},{k:'trim',l:'로고 영역 패턴 자동 트림',chk:1},
+  {k:'trimShape',l:'트림 모양',opt:[['contour','로고 외곽 따라'],['box','사각형'],['ellipse','타원']],s:()=>P.trim},
+  {k:'margin',l:'트림 여백',min:0,max:60,st:.5,u:'mm',s:()=>P.trim},
+  {k:'logoW',l:'로고 폭',min:20,max:500,st:.5,u:'mm'},{k:'logoX',l:'가로 위치',min:0,max:1,st:.005,...pc},
+  {k:'logoY',l:'세로 위치',min:0,max:1,st:.005,...pc},{k:'logoCol',l:'로고 색',col:1},
+  {k:'_file',l:'로고 SVG',file:1}]],
+ ['색 · 재질',[{k:'leather',l:'가죽',col:1},{k:'lineCol',l:'스티치 실',col:1},{k:'holeCol',l:'타공',col:1},
+  {k:'grain',l:'가죽 결',min:0,max:1,st:.01,...pc}]],
+ ['트렁크 윗면 형태',[{k:'lidW',l:'가로',min:200,max:1200,st:1,u:'mm'},{k:'lidH',l:'세로',min:150,max:900,st:1,u:'mm'},{k:'radius',l:'모서리 R',min:0,max:200,st:1,u:'mm'},
+  {k:'edgeW',l:'가장자리 라운드 폭',min:0,max:150,st:.5,u:'mm'},{k:'edgeDark',l:'라운드 음영',min:0,max:1,st:.01,...pc,s:()=>P.edgeW>0},
+  {k:'edgeLight',l:'라운드 하이라이트',min:0,max:1,st:.01,...pc,s:()=>P.edgeW>0},{k:'dome',l:'윗면 볼록감',min:0,max:1,st:.01,...pc}]]];
+const sc=c=>c.sc||1;const rnd=(v,c)=>{const d=Math.max(0,-Math.floor(Math.log10(c.st*sc(c)+1e-9)));return (+(v*sc(c)).toFixed(Math.min(3,d)));};
+const panel=document.getElementById('panel');
+panel.innerHTML=C.map(([t,ctls],i)=>`<details ${i<3?'open':''} data-sec="${i}"><summary>${t}</summary><div class="ctl">${ctls.map(c=>{
+ if(c.opt)return `<div class="row sel" data-k="${c.k}"><label for="c_${c.k}">${c.l}</label><select id="c_${c.k}">${c.opt.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select></div>`;
+ if(c.chk)return `<label class="chk" data-k="${c.k}"><input type="checkbox" id="c_${c.k}">${c.l}</label>`;
+ if(c.col)return `<div class="row sel" data-k="${c.k}"><label for="c_${c.k}">${c.l}</label><input type="color" id="c_${c.k}"></div>`;
+ if(c.file)return `<div class="row sel" data-k="${c.k}"><label for="c_${c.k}">${c.l}</label><input type="file" id="c_${c.k}" accept=".svg,image/svg+xml"></div><p class="note">배경 사각형과 텍스트 그룹은 자동으로 빼고 로고 도형만 씁니다.</p>`;
+ return `<div class="row" data-k="${c.k}"><label for="c_${c.k}">${c.l}</label><input type="range" id="c_${c.k}" min="${c.min}" max="${c.max}" step="${c.st}"><span class="num"><input type="number" id="n_${c.k}" step="${+(c.st*sc(c)).toFixed(4)}" aria-label="${c.l} 값"><span>${c.u||''}</span></span></div>`}).join('')}</div></details>`).join('');
+const ALL=C.flatMap(s=>s[1]);
+function syncUI0(){
+ for(const c of ALL){if(c.file)continue;const el=document.getElementById('c_'+c.k);
+  if(c.chk)el.checked=!!P[c.k];else el.value=P[c.k];
+  const n=document.getElementById('n_'+c.k);if(n&&document.activeElement!==n)n.value=rnd(P[c.k],c);
+  panel.querySelector(`[data-k="${c.k}"]`).classList.toggle('hide',!!(c.s&&!c.s()));}
+ C.forEach(([t,c,show],i)=>panel.querySelector(`[data-sec="${i}"]`).classList.toggle('hide',!!(show&&!show())));
+ for(const b of document.querySelectorAll('#viewSeg button'))b.classList.toggle('on',b.dataset.v===P.view);
+ for(const b of document.querySelectorAll('#zoomSeg button'))b.classList.toggle('on',+b.dataset.z===P.zoom);
+ document.getElementById('shot').value=P.shot;document.getElementById('keepView').checked=P.keepView;document.getElementById('useRef').checked=P.useRef;document.getElementById('intensity').value=P.intensity;
+ const bp=document.getElementById('basePrompt');if(document.activeElement!==bp)bp.value=P.basePrompt||BASE_DEF;
+ document.getElementById('undoBtn').disabled=hi<=0;document.getElementById('redoBtn').disabled=hi>=hist.length-1;
+}
+panel.addEventListener('input',e=>{const id=e.target.id;const k=id.slice(2);const c=ALL.find(x=>x.k===k);if(!c||c.file)return;
+ if(id[0]==='n'){const v=parseFloat(e.target.value);if(isNaN(v))return;TGT()[k]=Math.max(c.min,Math.min(c.max,v/sc(c)));}
+ else TGT()[k]=c.chk?e.target.checked:(c.opt||c.col)?e.target.value:+e.target.value;
+ syncUI();schedule(true);});
+panel.addEventListener('change',e=>{if(e.target.id.startsWith('n_'))syncUI();});
+document.getElementById('c__file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+ try{const t=await f.text();await setLogo(t);CUSTOM_LOGO=t;toast('로고를 불러왔습니다');schedule();}catch(err){toast('SVG를 읽지 못했습니다');}});
+document.getElementById('viewSeg').onclick=e=>{const v=e.target.dataset.v;if(v){P.view=v;syncUI();schedule();}};
+document.getElementById('zoomSeg').onclick=e=>{const z=e.target.dataset.z;if(z){P.zoom=+z;syncUI();schedule();}};
+document.getElementById('presets').innerHTML=Object.keys(PRESETS).map(n=>`<button data-p="${n}">${n}</button>`).join('');
+document.getElementById('presets').onclick=e=>{const n=e.target.dataset.p;if(!n)return;
+ const keep={view:P.view,zoom:P.zoom,zx:P.zx,zy:P.zy,logoOn:P.logoOn,trim:P.trim,logoW:P.logoW,logoX:P.logoX,logoY:P.logoY,leather:P.leather,lineCol:P.lineCol,shot:P.shot,intensity:P.intensity,basePrompt:P.basePrompt,lidW:P.lidW,lidH:P.lidH,radius:P.radius,edgeW:P.edgeW,edgeDark:P.edgeDark,edgeLight:P.edgeLight,dome:P.dome};
+ if(edOv()){P.ov=Object.assign(pickPat(DEF),PRESETS[n]);syncUI();schedule(true);toast('오버레이에 '+n+' 불러옴');return;}
+ P=Object.assign({},DEF,keep,PRESETS[n],{ov:P.ov,ovOn:P.ovOn,ovOp:P.ovOp});syncUI();schedule(true);toast(n+' 불러옴');};
+document.getElementById('resetBtn').onclick=()=>{P=Object.assign({},DEF);syncUI();schedule(true);};
+for(const id of['shot','intensity'])document.getElementById(id).onchange=e=>{P[id]=e.target.value;updatePrompt(true);save2();};
+for(const id of['keepView','useRef'])document.getElementById(id).onchange=e=>{P[id]=e.target.checked;updatePrompt(true);save2();};
+document.getElementById('basePrompt').oninput=e=>{P.basePrompt=e.target.value.trim()===BASE_DEF?'':e.target.value;updatePrompt(true);save2();};
+const toastEl=document.getElementById('toast');let tt;
+function toast(m,ms){toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove('show'),ms||1800);}
+
+/* ---------- undo / redo ---------- */
+let hist=[JSON.stringify(P)],hi=0,ht;
+function pushHist(){clearTimeout(ht);ht=setTimeout(()=>{const s=JSON.stringify(P);if(s===hist[hi])return;hist=hist.slice(0,hi+1);hist.push(s);if(hist.length>80)hist.shift();hi=hist.length-1;syncUI();},350);}
+function go(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;P=JSON.parse(hist[hi]);syncUI();schedule(false);}
+document.getElementById('undoBtn').onclick=()=>go(-1);document.getElementById('redoBtn').onclick=()=>go(1);
+document.addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z')return;if(/TEXTAREA|INPUT/.test(document.activeElement.tagName)&&document.activeElement.type!=='range')return;e.preventDefault();go(e.shiftKey?1:-1);});
+
+/* ---------- logo ---------- */
+let LOGO=null;
+function setLogo(svgText){
+ return new Promise((res,rej)=>{
+  const doc=new DOMParser().parseFromString(svgText,'image/svg+xml');const root=doc.querySelector('svg');if(!root)return rej();
+  root.querySelectorAll('rect,text,style,image,script,foreignObject').forEach(n=>n.remove());
+  root.querySelectorAll('[id]').forEach(n=>{if(/background|text/i.test(n.id))n.remove();});
+  const m=document.getElementById('measure');m.innerHTML='';const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+  for(const p of root.querySelectorAll('path,polygon,circle,ellipse,polyline')){const n=document.importNode(p,true);n.removeAttribute('class');n.removeAttribute('style');n.setAttribute('fill','#fff');g.appendChild(n);}
+  m.appendChild(g);const b=g.getBBox();if(!b.width)return rej();
+  const inner=g.innerHTML;const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${b.width} ${b.height}" width="${b.width*4}" height="${b.height*4}">${inner}</svg>`;
+  const img=new Image();img.onload=()=>{LOGO={inner,bx:b.x,by:b.y,bw:b.width,bh:b.height,img};res();};img.onerror=rej;
+  img.src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));});
+}
+function logoRect(){if(!LOGO)return null;const w=P.logoW,h=w*LOGO.bh/LOGO.bw;return{x:P.logoX*P.lidW-w/2,y:P.logoY*P.lidH-h/2,w,h};}
+
+/* ---------- wave LUT ---------- */
+const N=4096;let LW=new Float32Array(N),LD=new Float32Array(N);
+function buildLUT(){
+ const b=Math.min(P.bond,.45),Cc=1/(1-2*b);const raw=new Float32Array(N);
+ for(let j=0;j<N;j++){const t=j/N;const tri=1-4*Math.abs(t-.5);const sn=Math.sin(2*Math.PI*(t-.25));
+  const v=(1-P.curve)*tri+P.curve*sn;raw[j]=Math.max(-1,Math.min(1,Cc*v));}
+ const r=Math.max(0,Math.round(P.round*N/2));let out=raw;
+ if(r>0){out=new Float32Array(N);let acc=0;for(let j=-r;j<=r;j++)acc+=raw[(j+N)%N];
+  for(let j=0;j<N;j++){out[j]=acc/(2*r+1);acc+=raw[(j+r+1)%N]-raw[(j-r+N)%N];}}
+ LW=out;for(let j=0;j<N;j++)LD[j]=(LW[(j+1)%N]-LW[(j-1+N)%N])*N/2;
+}
+/* ---------- pattern space (rotation + offset around lid centre) ---------- */
+let CS=1,SN=0;
+const toPat=(x,y)=>{const dx=x-P.lidW/2,dy=y-P.lidH/2;return[CS*dx+SN*dy+P.lidW/2-P.offX,-SN*dx+CS*dy+P.lidH/2-P.offY];};
+const toLid=(u,v)=>{const du=u-P.lidW/2+P.offX,dv=v-P.lidH/2+P.offY;return[CS*du-SN*dv+P.lidW/2,SN*du+CS*dv+P.lidH/2];};
+/* ---------- geometry: families of zigzag strands (pattern space) ---------- */
+let FAMS=[],SEGS=[];
+function buildGeo(){
+ const a0=P.rot*Math.PI/180;CS=Math.cos(a0);SN=Math.sin(a0);
+ const W=P.lidW,H=P.lidH,cx=W/2;FAMS=[];SEGS=[];
+ const L=P.cellW,h=L/(2*P.ratio),a=Math.max(.05,h/2-P.gap/2);
+ if(P.dist==='full'){FAMS.push({L,h,a,y0:H/2,ph:-(cx/L),xa:-1e9,xb:1e9,i0:-1e9,i1:1e9,mir:false});}
+ else if(P.dist==='accent'){
+  const n=P.accCells,rows=P.accRows,ax=P.accX*W,yc=P.accY*H,x0=ax-n*L/2,x1=ax+n*L/2,y0=yc-(rows-1)*h/2,ph=.5-x0/L;
+  const f={L,h,a,y0,ph,xa:x0,xb:x1,i0:0,i1:rows-1,mir:false};FAMS.push(f);
+  const tl=Math.min(x0,P.accTip*W),tr=Math.max(x1,W-P.accTip*W);
+  for(let i=0;i<rows;i++){SEGS.push([tl,yc,x0,strandY(f,i,x0)]);SEGS.push([x1,strandY(f,i,x1),tr,yc]);}
+ }else{
+  let hh=h,LL=L,aa=a,y0=H/2,xa=0,xb=P.scCenter*L/2;
+  for(let k=0;k<P.scTiers;k++){const last=k===P.scTiers-1;
+   FAMS.push({L:LL,h:hh,a:aa,y0,ph:0,xa,xb:last?1e9:xb,i0:-1e9,i1:1e9,mir:true});
+   xa=xb;xb=xb+P.scPer*LL/2;y0=y0-aa/2;hh/=2;LL/=2;aa/=2;}
+ }
+ prepSel();
+}
+function prepSel(){const S=P._sel;if(!S||!FAMS.length)return;const f=FAMS[0];const[u,v]=toPat(S.cx*P.lidW,S.cy*P.lidH);const xr=f.mir?Math.abs(u-P.lidW/2):u;
+ const tt=xr/f.L+f.ph,a=(v-f.y0)/(2*f.h);S.kp0=Math.round(a-tt+.25);S.kn0=Math.round(a+tt-.75);}
+function selKeep(S,i,cell,t){const hf=t<.5?0:1,pos=((i&1)===0)===(hf===0),fl=Math.floor(i/2),k=pos?fl-cell:fl+cell;
+ if((S.dir==='pos'&&!pos)||(S.dir==='neg'&&pos))return false;const st=Math.max(1,S.step|0),d=k-(pos?S.kp0:S.kn0);
+ if(S.mode==='all')return((d%st)+st)%st===0;const n=Math.max(1,S.n|0),d0=d+Math.floor((n-1)/2)*st;return d0>=0&&d0<=(n-1)*st&&d0%st===0;}
+function selAt(x,y){if(!P._sel)return true;const[u,v]=toPat(x,y);return distPat(u,v,0)<=Math.max(P.wireDouble?P.wireSep:0,P.perfDouble?P.perfSep:0)/2+.6;}
+function strandY(f,i,x){const xr=f.mir?Math.abs(x-P.lidW/2):x;let t=xr/f.L+f.ph;t-=Math.floor(t);return f.y0+i*f.h+((i&1)?-1:1)*f.a*LW[(t*N)|0];}
+function sstep(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/((b-a)||1e-6)));return t*t*(3-2*t);}
+let LK=null;
+function hash3(a,b,c){let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(((c|0)+P.relSeed*7919)|0,2246822519);h=Math.imul(h^(h>>>13),1274126177);h=Math.imul(h^(h>>>15),2246822519);return((h^(h>>>16))>>>0)/4294967296;}
+function distPat(x,y,pr){
+ let best=1e9;LK=null;const cx=P.lidW/2,S=P._sel;let fi=-1;
+ for(const f of FAMS){fi++;const xr=f.mir?Math.abs(x-cx):x;if(xr<f.xa||xr>f.xb)continue;
+  const tt=xr/f.L+f.ph,cell=Math.floor(tt),t=tt-cell;const j=(t*N)|0,wv=LW[j],dw=LD[j]/f.L,k=Math.sqrt(1+f.a*f.a*dw*dw);
+  const seg=(cell*2+(t<.5?0:1))*2+(f.mir&&x<cx?1:0);
+  const i0=Math.floor((y-f.y0)/f.h);
+  for(let di=-1;di<=2;di++){const i=i0+di;if(i<f.i0||i>f.i1)continue;const yi=f.y0+i*f.h+((i&1)?-1:1)*f.a*wv;const d=Math.abs(y-yi)/k;
+   if(d<best){if(S&&!selKeep(S,i,cell,t))continue;if(pr>0&&hash3(fi,i,seg)<pr)continue;best=d;LK=[fi,i,seg];}}}
+ let si=0;for(const s of SEGS){si++;if(S&&S.mode!=='all')continue;const dx=s[2]-s[0],dy=s[3]-s[1],l2=dx*dx+dy*dy;let u=((x-s[0])*dx+(y-s[1])*dy)/l2;u=u<0?0:u>1?1:u;
+  const ex=s[0]+u*dx-x,ey=s[1]+u*dy-y,d=Math.sqrt(ex*ex+ey*ey);if(d<best){if(pr>0&&hash3(100+si,0,0)<pr)continue;best=d;LK=[100+si,0,0];}}
+ return best;
+}
+function relR(x,y){if(!P.relOn)return 0;const ux=Math.abs(x-P.lidW/2)/(P.lidW/2),uy=Math.abs(y-P.lidH/2)/(P.lidH/2);
+ const u=P.relDir==='y'?uy:P.relDir==='xy'?Math.max(ux,uy):ux;return sstep(P.relStart,Math.max(P.relStart+.01,P.relEnd),u);}
+function segKeep(x,y){if(!P.relOn||!(P.relBreak>0))return true;const pr=P.relBreak*relR(x,y);if(pr<=0)return true;const[u,v]=toPat(x,y);distPat(u,v,0);return !LK||hash3(LK[0],LK[1],LK[2])>=pr;}
+const dist=(x,y)=>{const[u,v]=toPat(x,y);return distPat(u,v,P.relOn?P.relBreak*relR(x,y):0);};
+function lidN(x,y){const W=P.lidW,H=P.lidH,R=Math.max(0,Math.min(P.radius,W/2,H/2)),dx=x-W/2,dy=y-H/2,qx=Math.abs(dx)-(W/2-R),qy=Math.abs(dy)-(H/2-R);let nx,ny;
+ if(qx>0&&qy>0){const l=Math.hypot(qx,qy)||1;nx=qx/l;ny=qy/l;}else if(qx>qy){nx=1;ny=0;}else{nx=0;ny=1;}return[Math.sign(dx)*nx,Math.sign(dy)*ny];}
+function lidSD(x,y,inset){const W=P.lidW,H=P.lidH,R=Math.max(0,Math.min(P.radius,W/2,H/2)-inset),hw=W/2-inset,hh=H/2-inset;
+ const qx=Math.abs(x-W/2)-(hw-R),qy=Math.abs(y-H/2)-(hh-R);return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-R;}
+function fade(x,y){const W=P.lidW,H=P.lidH;let f=1;
+ if(P.fade==='edge'){const d=Math.min(x,W-x,y,H-y)/(Math.min(W,H)/2);f=Math.max(0,Math.min(1,1-d*1.5));}
+ else if(P.fade==='center'){const r=Math.hypot((x-W/2)/(W*.62),(y-H/2)/(H*.62));f=Math.max(0,1-r);}
+ else if(P.fade==='side'){f=Math.max(0,Math.min(1,(Math.abs(x-W/2)/(W/2)-.12)/.75));}
+ if(P.fade!=='none')f=1-P.fadeAmt*(1-f);
+ if(P.inset>0){const sd=lidSD(x,y,P.inset);const s=Math.max(.01,P.insetSoft);f*=Math.max(0,Math.min(1,-sd/s+(P.insetSoft?0:1)));}
+ if(P.relOn&&P.relFade>0)f*=1-P.relFade*relR(x,y);
+ return f;}
+/* strands as polylines in lid space (mm) */
+function forEachStrand(cb){
+ const W=P.lidW,H=P.lidH,cx=W/2,st=.5,ext=P.rot?Math.hypot(W,H)/2:0,ey=ext+Math.abs(P.offY),ex=ext+Math.abs(P.offX);
+ const map=pts=>pts.map(p=>toLid(p[0],p[1]));
+ for(const f of FAMS){const xa=Math.max(f.xa,f.mir?0:-f.L-ex),xb=Math.min(f.xb,f.mir?W/2+f.L+ex:W+f.L+ex);if(xb<=xa)continue;
+  const i0=Math.max(f.i0,Math.floor((-ey-f.y0-f.a)/f.h)-1),i1=Math.min(f.i1,Math.ceil((H+ey-f.y0+f.a)/f.h)+1);
+  for(let i=i0;i<=i1;i++){for(const side of f.mir?[1,-1]:[0]){const pts=[];
+   for(let xr=xa;xr<=xb+1e-6;xr+=st){const x=f.mir?cx+side*xr:xr;pts.push([x,strandY(f,i,x)]);}cb(map(pts));}}}
+ for(const s of SEGS)cb(map([[s[0],s[1]],[s[2],s[3]]]));
+}
+function holeList(){
+ const W=P.lidW,H=P.lidH,out=[];
+ if(P.mode==='perfline'){
+  const sample=(pts,start)=>{let acc=start;for(let j=1;j<pts.length;j++){const[x0,y0]=pts[j-1],[x1,y1]=pts[j];const l=Math.hypot(x1-x0,y1-y0);if(l<1e-9)continue;
+   while(acc<=l){const u=acc/l,x=x0+u*(x1-x0),y=y0+u*(y1-y0);if(x>-2&&x<W+2&&y>-2&&y<H+2){const r=P.dia/2*fade(x,y);if(r>.05&&segKeep(x,y)&&selAt(x,y))out.push([x,y,r]);}acc+=P.pitch;}acc-=l;}};
+  forEachStrand(pts=>{if(!P.perfDouble){sample(pts,P.pitch/2);return;}
+   const o=P.perfSep/2,n=pts.length;for(const side of[1,-1]){const q=new Array(n);
+    for(let j=0;j<n;j++){const a=pts[Math.max(0,j-1)],b=pts[Math.min(n-1,j+1)];let tx=b[0]-a[0],ty=b[1]-a[1];const tl=Math.hypot(tx,ty)||1;tx/=tl;ty/=tl;q[j]=[pts[j][0]-ty*o*side,pts[j][1]+tx*o*side];}
+    sample(q,P.pitch/2+(P.perfStag&&side<0?P.pitch/2:0));}});
+  return out;}
+ const p=P.pitch,dy=P.grid==='hex'?p*Math.sqrt(3)/2:p;let row=0;
+ for(let y=dy/2;y<H+p;y+=dy,row++){const off=(P.grid==='hex'&&row%2)?p/2:0;
+  for(let x=p/2+off;x<W+p;x+=p){const d=dist(x,y),f=fade(x,y);let r=0;
+   if(P.mode==='negative'){const e=P.negStyle==='band'?d-P.bandW/2:Math.abs(d-P.dblOff)-P.dblW/2;
+    if(e>0){let k=1;if(P.negGrad){const u=Math.min(1,e/Math.max(.1,P.gradRange));k=P.gradMin+(1-P.gradMin)*Math.pow(u,P.gradCurve);}r=P.dia/2*f*k;}else r=0;}
+   else{const R=P.maxDia/2*Math.pow(Math.max(0,1-d/(FAMS[0].h*P.reach)),.8);r=R*f;}
+   if(r>.04&&!(P.mode==='negative'&&P.negGrad&&r*2<P.gradCut))out.push([x,y,r]);}}
+ return out;
+}
+/* ---------- stitches (individual needle stitches along strands, lid mm) ---------- */
+function offsetPts(pts,o){const n=pts.length,q=new Array(n);for(let j=0;j<n;j++){const a=pts[Math.max(0,j-1)],b=pts[Math.min(n-1,j+1)];let tx=b[0]-a[0],ty=b[1]-a[1];const tl=Math.hypot(tx,ty)||1;q[j]=[pts[j][0]-ty/tl*o,pts[j][1]+tx/tl*o];}return q;}
+function stitchList(){
+ const out=[],W=P.lidW,H=P.lidH,len=Math.max(.2,P.stLen),pitch=len+Math.max(0,P.stGap),th=P.stSlant*Math.PI/180,cs=Math.cos(th),sn=Math.sin(th);
+ const walk=(pts,start)=>{const n=pts.length;if(n<2)return;const cum=new Float64Array(n);for(let j=1;j<n;j++)cum[j]=cum[j-1]+Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]);
+  let j=1;const at=s=>{while(j<n-1&&cum[j]<s)j++;const l=(cum[j]-cum[j-1])||1,u=(s-cum[j-1])/l;return[pts[j-1][0]+u*(pts[j][0]-pts[j-1][0]),pts[j-1][1]+u*(pts[j][1]-pts[j-1][1])];};
+  for(let s=start;s+len<=cum[n-1];s+=pitch){const a=at(s),b=at(s+len),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if(mx<-3||mx>W+3||my<-3||my>H+3)continue;
+   const f=fade(mx,my)*P.lineOp;if(f<.02||!segKeep(mx,my)||!selAt(mx,my))continue;const dx=(b[0]-a[0])/2,dy=(b[1]-a[1])/2,hx=dx*cs-dy*sn,hy=dx*sn+dy*cs;out.push([mx-hx,my-hy,mx+hx,my+hy,f]);}};
+ forEachStrand(pts=>{if(!P.wireDouble){walk(pts,P.stGap/2);return;}const o=P.wireSep/2;walk(offsetPts(pts,o),P.stGap/2);walk(offsetPts(pts,-o),P.stGap/2+(P.stStag?pitch/2:0));});
+ return out;}
+function drawStitches(ctx,list,mask,cw,ppm,vx,vy,vw,vh){
+ const tw=P.wireW,sh=P.stShade,LN=hex(P.lineCol),HI=LN.map(v=>Math.round(v+(255-v)*.55)),col=`rgb(${LN})`,hic=`rgb(${HI})`,shd=`rgba(0,0,0,${(.55*sh).toFixed(3)})`,taper=P.stShape==='taper';
+ const vis=[];for(const s of list){const mx=(s[0]+s[2])/2,my=(s[1]+s[3])/2;if(mx<vx-5||mx>vx+vw+5||my<vy-5||my>vy+vh+5)continue;
+  if(mask){const mi=Math.round((my-vy)*ppm)*cw+Math.round((mx-vx)*ppm);if(mi>=0&&mi<mask.length&&mask[mi]>.5)continue;}vis.push(s);}
+ const draw=(s,w,k,ox,oy,style)=>{let hx=(s[2]-s[0])/2*k,hy=(s[3]-s[1])/2*k;const l=Math.hypot(hx,hy)||1e-6,mx=(s[0]+s[2])/2+ox,my=(s[1]+s[3])/2+oy;ctx.beginPath();
+  if(taper){const nx=-hy/l*w,ny=hx/l*w;ctx.moveTo(mx-hx,my-hy);ctx.quadraticCurveTo(mx+nx,my+ny,mx+hx,my+hy);ctx.quadraticCurveTo(mx-nx,my-ny,mx-hx,my-hy);ctx.fillStyle=style;ctx.fill();}
+  else{const r=Math.max(0,l-w/2)/l;hx*=r;hy*=r;ctx.moveTo(mx-hx,my-hy);ctx.lineTo(mx+hx,my+hy);ctx.strokeStyle=style;ctx.lineWidth=w;ctx.stroke();}};
+ ctx.lineCap='round';
+ if(P.stHoles){const hr=P.stHoleD/2;ctx.fillStyle='rgba(0,0,0,.7)';for(const s of vis){ctx.globalAlpha=Math.min(1,s[4]/Math.max(.2,P.lineOp));ctx.beginPath();ctx.moveTo(s[0]+hr,s[1]);ctx.arc(s[0],s[1],hr,0,Math.PI*2);ctx.moveTo(s[2]+hr,s[3]);ctx.arc(s[2],s[3],hr,0,Math.PI*2);ctx.fill();}}
+ if(sh>0)for(const s of vis){ctx.globalAlpha=s[4];draw(s,tw*1.15,1.03,tw*.2,tw*.28,shd);}
+ for(const s of vis){ctx.globalAlpha=s[4];draw(s,tw,1,0,0,col);}
+ if(sh>0)for(const s of vis){ctx.globalAlpha=s[4]*.75*sh;draw(s,tw*.35,.6,-tw*.1,-tw*.14,hic);}
+ ctx.globalAlpha=1;}
+/* ---------- noise ---------- */
+const NS=256,NOI=new Float32Array(NS*NS);
+{let s=7;const rn=()=>(s=(s*16807)%2147483647)/2147483647-.5;const c=new Float32Array(66*66);for(let i=0;i<c.length;i++)c[i]=rn();
+ for(let y=0;y<NS;y++)for(let x=0;x<NS;x++){const gx=x/4,gy=y/4,ix=gx|0,iy=gy|0,fx=gx-ix,fy=gy-iy,g=(a,b)=>c[(b%64)*66+(a%64)];
+  const v=g(ix,iy)*(1-fx)*(1-fy)+g(ix+1,iy)*fx*(1-fy)+g(ix,iy+1)*(1-fx)*fy+g(ix+1,iy+1)*fx*fy;NOI[y*NS+x]=v*1.6+rn()*.5;}}
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+
+/* ---------- render ---------- */
+function trimMask(cw,chh,ppm,vx,vy){
+ if(!(P.trim&&P.logoOn&&LOGO))return null;const r=logoRect();const c=document.createElement('canvas');c.width=cw;c.height=chh;const g=c.getContext('2d');
+ g.setTransform(ppm,0,0,ppm,-vx*ppm,-vy*ppm);g.fillStyle='#fff';const m=P.margin;
+ if(P.trimShape==='box'){g.beginPath();g.roundRect(r.x-m,r.y-m,r.w+2*m,r.h+2*m,Math.min(m,10));g.fill();}
+ else if(P.trimShape==='ellipse'){g.beginPath();g.ellipse(r.x+r.w/2,r.y+r.h/2,r.w/2*1.12+m,r.h/2*1.25+m,0,0,Math.PI*2);g.fill();}
+ else{g.drawImage(LOGO.img,r.x,r.y,r.w,r.h);
+  if(m>0){const n=32;for(const fr of[.6,.3])for(let k=0;k<n;k++){const an=k/n*Math.PI*2;g.drawImage(LOGO.img,r.x+Math.cos(an)*m*fr,r.y+Math.sin(an)*m*fr,r.w,r.h);}
+   const c2=document.createElement('canvas');c2.width=cw;c2.height=chh;const g2=c2.getContext('2d');g2.filter=`blur(${Math.max(.5,m*.4/2.05*ppm)}px)`;g2.drawImage(c,0,0);
+   const d=g2.getImageData(0,0,cw,chh).data,out=new Float32Array(cw*chh);for(let i=0;i<out.length;i++){const v=(d[i*4+3]/255-.02)/.05;out[i]=v<0?0:v>1?1:v;}return out;}}
+ const d=g.getImageData(0,0,cw,chh).data,out=new Float32Array(cw*chh);for(let i=0;i<out.length;i++)out[i]=d[i*4+3]/255;return out;
+}
+function render(canvas,ppm,vx,vy,vw,vh,noLogo){
+ const cw=Math.round(vw*ppm),chh=Math.round(vh*ppm);canvas.width=cw;canvas.height=chh;
+ const ctx=canvas.getContext('2d');const img=ctx.createImageData(cw,chh),D=img.data;
+ const W=P.lidW,H=P.lidH,R=Math.min(P.radius,W/2,H/2),lid=P.view==='lid';
+ const LC=hex(P.leather),LN=hex(P.lineCol),HC=hex(P.holeCol);const mask=trimMask(cw,chh,ppm,vx,vy);
+ const needD=!(P.mode==='wire'&&P.stitchOn)&&['wire','echo','relief','deboss'].includes(P.mode);const px=1/ppm;
+ let HT=null;if(P.mode==='relief'||P.mode==='deboss')HT=new Float32Array(cw*chh);
+ const h0=FAMS[0].h,hw=P.wireW/2,sep=P.wireDouble?P.wireSep/2:0;
+ for(let py=0;py<chh;py++){const y=vy+(py+.5)*px;
+  for(let qx=0;qx<cw;qx++){const x=vx+(qx+.5)*px,i=py*cw+qx,o=i*4;
+   let inside=1,edge=1;
+   if(lid){const sd=lidSD(x,y,0);inside=Math.max(0,Math.min(1,.5-sd*ppm));if(inside<=0){D[o+3]=0;continue;}const e=P.edgeW>.1?Math.min(1,Math.max(0,-sd/P.edgeW)):1,s3=e*e*(3-2*e);edge=1-P.edgeDark*(1-s3);
+    if(P.edgeLight>0&&s3<1){const nn=lidN(x,y);edge+=P.edgeLight*.5*(1-s3)*(-.35*nn[0]-.94*nn[1]);}
+    if(P.dome>0){const rr=Math.min(1,((x-W/2)/(W/2))**2+((y-H/2)/(H/2))**2);edge*=1-P.dome*.3*rr;}}
+   else if(x<0||y<0||x>W||y>H){D[o+3]=0;continue;}
+   let r=LC[0],g=LC[1],b=LC[2];const n=NOI[((py&255)<<8)|(qx&255)]*P.grain*9;
+   const tm=mask?1-mask[i]:1;
+   if(needD&&tm>0){const f=fade(x,y)*tm;
+    if(f>0){const d=dist(x,y);
+     if(P.mode==='wire'||P.mode==='echo'){const dd=sep?Math.abs(d-sep):d;let cov=Math.max(0,Math.min(1,(hw-dd)*ppm+.5))*P.lineOp;
+      if(P.mode==='echo'){for(const lv of[P.echo1,P.echo2]){if(!lv)continue;const c2=Math.max(0,Math.min(1,(P.echoW/2-Math.abs(d-lv*h0))*ppm+.5))*P.echoOp;if(c2>cov)cov=c2;}}
+      cov*=f;r+=(LN[0]-r)*cov;g+=(LN[1]-g)*cov;b+=(LN[2]-b)*cov;}
+     else if(P.mode==='deboss'){const dd=P.dbDouble?Math.abs(d-P.dbSep/2):d,hw2=P.dbW/2,so=Math.max(.03,P.dbSoft*hw2),p=1-sstep(hw2-so,hw2+so*.3,dd),sh=P.dbShoulder*Math.exp(-Math.pow((dd-hw2-so)/(hw2*.9+.25),2));
+      HT[i]=1-(p-sh*.3)*f;const kk=1-P.dbTone*p*f;r*=kk;g*=kk;b*=kk;}
+     else HT[i]=Math.pow(Math.min(1,d/(h0*.42)),.7)*f+(1-f);}
+    else if(HT)HT[i]=1;}
+   else if(HT)HT[i]=1;
+   D[o]=(r+n)*edge;D[o+1]=(g+n)*edge;D[o+2]=(b+n)*edge;D[o+3]=255*inside;}}
+ if(HT){const s=(P.mode==='deboss'?P.dbDepth:P.depth*h0)*ppm,l=[-.5,-.85,1],ln=Math.hypot(...l);
+  for(let py=1;py<chh-1;py++)for(let qx=1;qx<cw-1;qx++){const i=py*cw+qx;if(!D[i*4+3])continue;
+   const gx=(HT[i+1]-HT[i-1])*s/2,gy=(HT[i+cw]-HT[i-cw])*s/2;const lam=(-gx*l[0]-gy*l[1]+l[2])/Math.sqrt(gx*gx+gy*gy+1)/ln;const v=(lam-l[2]/ln)*85;
+   D[i*4]+=v;D[i*4+1]+=v;D[i*4+2]+=v;}}
+ ctx.putImageData(img,0,0);
+ if(isHole(P.mode)){ctx.save();ctx.setTransform(ppm,0,0,ppm,-vx*ppm,-vy*ppm);
+  if(lid){ctx.beginPath();ctx.roundRect(0,0,W,H,R);ctx.clip();}
+  const hl=holeList();ctx.fillStyle=`rgb(${HC})`;ctx.beginPath();
+  for(const[x,y,rr]of hl){if(x<vx-3||x>vx+vw+3||y<vy-3||y>vy+vh+3)continue;
+   if(mask){const mi=Math.round((y-vy)*ppm)*cw+Math.round((x-vx)*ppm);if(mi>=0&&mi<mask.length&&mask[mi]>.5)continue;}
+   ctx.moveTo(x+rr,y);ctx.arc(x,y,rr,0,Math.PI*2);}
+  ctx.fill();ctx.restore();}
+ if(P.mode==='wire'&&P.stitchOn){ctx.save();ctx.setTransform(ppm,0,0,ppm,-vx*ppm,-vy*ppm);if(lid){ctx.beginPath();ctx.roundRect(0,0,W,H,R);ctx.clip();}drawStitches(ctx,stitchList(),mask,cw,ppm,vx,vy,vw,vh);ctx.restore();}
+ if(!noLogo&&P.logoOn&&LOGO){const r=logoRect();const c=document.createElement('canvas');c.width=cw;c.height=chh;const g=c.getContext('2d');
+  g.setTransform(ppm,0,0,ppm,-vx*ppm,-vy*ppm);g.drawImage(LOGO.img,r.x,r.y,r.w,r.h);g.setTransform(1,0,0,1,0,0);
+  g.globalCompositeOperation='source-in';g.fillStyle=P.logoCol;g.fillRect(0,0,cw,chh);ctx.drawImage(c,0,0);}
+ return canvas;
+}
+
+/* ---------- prompt generator ---------- */
+function colorName(h){const[r,g,b]=hex(h).map(v=>v/255);const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
+ const s=d===0?0:d/(1-Math.abs(2*l-1));let hu=0;if(d){if(mx===r)hu=((g-b)/d)%6;else if(mx===g)hu=(b-r)/d+2;else hu=(r-g)/d+4;hu*=60;if(hu<0)hu+=360;}
+ const tone=l<.18?'deep ':l<.35?'dark ':l>.8?'pale ':l>.62?'light ':'';
+ if(l<.07)return'black';if(s<.12){if(l>.9)return'white';if(l>.55)return(hu>20&&hu<70&&s>.04)?'champagne silver':'light silver-grey';if(l>.3)return'grey';return'charcoal';}
+ if(hu<15||hu>=345)return l<.3?'burgundy':tone+'red';if(hu<40)return l<.35?'dark brown':l>.6?'tan':'cognac brown';
+ if(hu<65)return s<.35?(l>.55?'champagne':'taupe'):(l>.5?'gold':'olive gold');if(hu<170)return tone+(hu<100?'olive green':'green');
+ if(hu<200)return tone+'teal';if(hu<255)return l<.3?'deep navy':tone+'blue';if(hu<290)return tone+'indigo';return tone+'plum';}
+const mm=v=>(Math.round(v*10)/10)+' mm';
+function stitchDesc(){if(!P.stitchOn)return', with short, even, evenly spaced stitches';const r=v=>Math.round(v*10)/10;
+ let s=`. The stitching reads clearly as individual needle stitches: each stitch about ${r(P.stLen)} mm long with ${P.stGap>.05?`about ${r(P.stGap)} mm of bare leather between stitches`:'no gap between stitches'} (about ${r(10/(P.stLen+P.stGap))} stitches per cm)`;
+ s+=Math.abs(P.stSlant)>3?`, every stitch slanted about ${Math.round(Math.abs(P.stSlant))} degrees to the seam line like hand saddle stitching`:', every stitch running straight along the line';
+ s+=P.stShape==='taper'?', each stitch plump in the middle and tapering to pointed ends':', each stitch a rounded, slightly raised twisted thread';
+ if(P.stHoles)s+=', with small needle holes visible at both ends of every stitch';
+ if(P.wireDouble&&P.stStag)s+=', the stitches of the two rows offset by half a stitch';
+ if(P.stShade>.3)s+=', the thread with a subtle satin sheen and a soft shadow on the leather';
+ return s;}
+function patternDesc(){
+ const L=P.cellW,cellH=L/P.ratio,lc=colorName(P.lineCol),W=P.lidW,H=P.lidH;
+ const across=Math.max(1,Math.round(W/L)),deep=Math.max(1,Math.round(H/cellH));
+ const shape=P.curve>.5?'softly curved lens-shaped':P.round>.02?'straight-edged, with only the tips slightly rounded':'sharp, straight-edged';
+ const bond=P.bond>.015?`Each strand is a zigzag; neighbouring strands never cross, they only touch at the left and right tips of every diamond, where they run side by side for a short horizontal bond${P.gap>.3?` with a ${mm(P.gap)} gap, reading as a short double line`:''}.`:'Neighbouring zigzag strands meet point to point at the diamond tips and never cross.';
+ const mesh=`a G-Matrix expanded-mesh pattern: one single size of identical elongated diamonds, ${shape}, each about ${Math.round(L)} mm wide and ${Math.round(cellH)} mm tall (${Math.round(P.ratio*10)/10}:1), repeated in staggered rows. ${bond} Every cell is the same diamond; there are no X-shaped crossings and no second cell shape`;
+ const grid=P.grid==='hex'?'staggered hex grid':'square grid';let m;
+ switch(P.mode){
+  case'wire':m=`${mesh}. Every mesh line is ${P.wireDouble?`two parallel rows of fine ${lc} thread stitching, thread about ${mm(P.wireW)} thick, the two rows ${mm(P.wireSep)} apart`:`a single row of fine ${lc} thread stitching, thread about ${mm(P.wireW)} thick`}, sewn into the leather along every line of the mesh${stitchDesc()}`;break;
+  case'relief':m=`${mesh}. It is a colourless embossed relief only: each diamond is softly pillowed and the mesh lines are pressed in as fine creases, with no thread, metal or colour change, visible only through light and shadow`;break;
+  case'perfline':m=P.perfDouble?`${mesh}. Each mesh line is drawn only by two parallel rows of micro-perforation holes about ${mm(P.dia)} in diameter, the two rows ${mm(P.perfSep)} apart${P.perfStag?' with the holes of the two rows staggered':''}, holes spaced ${mm(P.pitch)} apart along each row; the leather between the lines stays smooth`:`${mesh}. The mesh lines are drawn only by rows of micro-perforation holes about ${mm(P.dia)} in diameter, spaced ${mm(P.pitch)} apart along each line; the leather between the lines stays smooth`;break;
+  case'negative':m=P.negStyle==='band'?`very fine micro-perforation over the whole surface (holes about ${mm(P.dia)} in diameter at ${mm(P.pitch)} pitch, ${grid}), interrupted by ${mesh}. The mesh lines are left unperforated as smooth solid leather bands about ${mm(P.bandW)} wide, so the pattern reads as negative space inside the perforated field`:
+   `very fine micro-perforation over the whole surface (holes about ${mm(P.dia)} in diameter at ${mm(P.pitch)} pitch, ${grid}), interrupted by ${mesh}. Each mesh line is traced by two thin unperforated lines about ${mm(P.dblW)} wide and ${mm(P.dblOff*2)} apart, so the pattern reads as delicate negative double lines`;break;
+  case'halftone':m=`a halftone micro-perforation field (${grid}, ${mm(P.pitch)} pitch) that draws ${mesh}. Holes are largest, about ${mm(P.maxDia)}, along the mesh lines and shrink to nothing toward the centre of each diamond, so the pattern emerges softly without hard outlines`;break;
+  case'deboss':m=`${mesh}. It is blind-debossed (heat-pressed) into the leather with no thread, foil or colour: each mesh line is a crisp pressed groove about ${mm(P.dbW)} wide${P.dbDouble?`, doubled as two parallel grooves ${mm(P.dbSep)} apart`:''}, ${P.dbTone>.08?'slightly darker than the surrounding leather':'the same tone as the leather'}${P.dbShoulder>.2?', with the leather gently raised along both edges of each groove':''}, readable only through light and shadow like a tooled leather pattern`;break;
+  case'echo':m=`${mesh}. The mesh lines are tone-on-tone ${lc} stitching, and each diamond has ${P.echo2?'two thinner inner stitch lines':'one thinner inner stitch line'} following its outline concentrically, the outer line stronger and the inner line${P.echo2?'s':''} fainter`;break;}
+ if(P.mode==='negative'&&P.negGrad){const lo=P.dia*P.gradMin,gone=lo<P.gradCut||lo<.1;
+  m+=`. Inside each diamond the perforation holes are graded in size: about ${mm(P.dia)} in the middle of the diamond, shrinking smoothly${P.gradCurve>1.3?' (staying small for longer near the lines)':P.gradCurve<.75?' (shrinking only right at the lines)':''} ${gone?'until they disappear':`to about ${mm(lo)}`} next to the unperforated lines over a distance of about ${mm(P.gradRange)}, so the perforation fades into each line like a halftone gradient`;}
+ let where='';
+ if(P.dist==='full')where=`The pattern covers the entire lid top evenly, about ${across} diamonds across the width and ${deep} from back to front`;
+ else if(P.dist==='accent'){const px=P.accX<.4?' left':P.accX>.6?' right':'';const py=P.accY<.4?'rear':P.accY>.6?'front':'middle';
+  where=`The pattern appears only as one accent cluster on the${px} ${py} part of the lid: ${P.accCells} diamonds long and ${P.accRows-1} staggered rows tall, with its outer stitch lines continuing as straight stitched lines that converge into a point toward each end of the lid. The rest of the lid top stays plain leather`;}
+ else where=`The diamonds step down in size from the centre toward both ends of the lid (${['full','half','quarter','eighth','sixteenth'].slice(0,P.scTiers).join(', ')} size); each smaller diamond is an exact scaled copy with the same proportions, and the lines of the larger diamonds continue into the smaller ones without distortion`;
+ if(P.rot)where+=`; the whole pattern is rotated about ${Math.round(Math.abs(P.rot))} degrees on the lid`;
+ const fd={edge:'it is strongest at the lid edges and fades out toward the centre',center:'it is strongest at the centre and fades out toward the edges',side:'it is strongest at the left and right ends and fades out toward the centre'}[P.fade];
+ if(fd&&P.fadeAmt>.05)where+=`; ${fd}`;
+ if(P.inset>0)where+=`; it stops about ${Math.round(P.inset)} mm inside the lid edge${P.insetSoft>2?' with a soft transition':''}`;
+ if(P.relOn&&(P.relBreak>.05||P.relFade>.05)){const to={x:'the left and right ends of the lid',y:'the front and rear edges of the lid',xy:'all edges of the lid'}[P.relDir];
+  const how=[P.relBreak>.05?'individual diagonal line segments drop out one by one so the diamonds open up and the mesh breaks apart into loose single lines':'',P.relFade>.05?(P.mode==='deboss'||P.mode==='relief'?'the pressing becomes shallower and fainter':'the lines become fainter'):''].filter(Boolean).join(', and ');
+  where+=`; the mesh is complete in the centre and gradually loosens toward ${to}, starting about ${Math.round(P.relStart*100)}% of the way out from the centre: ${how}${P.relEnd<=1.02?', leaving almost plain leather at the very ends':''}`;}
+ return m+'. '+where+'.';}
+function logoDesc(){if(!(P.logoOn&&LOGO))return'';
+ const pos=Math.abs(P.logoX-.5)<.08&&Math.abs(P.logoY-.5)<.1?'at the centre of the lid':`on the ${P.logoY<.4?'rear':P.logoY>.6?'front':'middle'}${P.logoX<.4?' left':P.logoX>.6?' right':''} of the lid`;
+ let s=`Keep the ${colorName(P.logoCol)} winged emblem with the "One of One" script logo ${pos} exactly as it is (about ${Math.round(P.logoW)} mm wide)`;
+ if(P.trim)s+=`; the pattern stops about ${Math.round(P.margin)} mm away from it, leaving a clean plain margin ${P.trimShape==='contour'?'that follows the logo outline':P.trimShape==='box'?'shaped as a rounded rectangle':'shaped as an oval'}`;
+ return s+'.';}
+function genPrompt(){
+ const base=(P.basePrompt||BASE_DEF).trim().replace(/[,.\s]+$/,'');const leather=colorName(P.leather);
+ const inten={faint:'Render the pattern much weaker than the values above suggest: keep exactly the same layout, cell size, spacing and line positions, but make every line, stitch, groove or hole thinner, shallower, smaller and much lower in contrast, at roughly half the visual strength described, tone-on-tone with the leather while still clearly following the pattern.',subtle:'The pattern is very subtle and tone-on-tone, an understated luxury detail that does not overpower the leather.',balanced:'The pattern is clearly visible yet refined.',bold:'The pattern is crisp, high-contrast and clearly legible.'}[P.intensity];
+ const pat=patternDesc(),lg=logoDesc(),keep=P.keepView&&(P.shot==='full'||P.shot==='three');
+ const ref=P.useRef?' Match the attached pattern reference image exactly in cell shape, proportion, line thickness and spacing.':'';
+ const persp=' The pattern lies flat on the lid top and follows its surface and the camera perspective correctly, with consistent scale across the whole lid.';
+ const avoid=' Avoid: '+(P.ovOn&&P.ov?(ovP(P).ovFollow?'overlay lines that leave the existing mesh lines':'X-shaped crossings within the same layer'):'X-shaped crossing lines')+', mixed or irregular cell shapes, '+(P.mode==='deboss'?'thread, stitching, foil or colour in the pressed lines, ':'')+(P.mode==='wire'||P.mode==='echo'?'metal wire inlay, metal piping, ':'')+(P.curve>.5?'':'curved wavy lens shapes, ')+'stretched or warped diamonds, quilting puffs, extra logos or text, any change to the trunk silhouette, trims, camera angle or background.';
+ const tail=' Studio lighting on a black background, photorealistic, 8k.';
+ let head;
+ if(keep)head=`Edit the input render only. Keep the exact same camera angle, framing, trunk shape and proportions, leather colour, metal trims, V line, lighting and background as the input image; change only the surface of the lid top. ${base}. Apply to the lid top ${pat}`;
+ else if(P.shot==='close')head=`Macro close-up of the lid top surface of the same luxury trunk in ${leather} nappa leather, matching the leather, colour and lighting of the input render. The surface shows ${pat}`;
+ else if(P.shot==='logo')head=`Close-up of the centre of the same luxury trunk lid in ${leather} nappa leather, matching the input render. ${lg} Around it, the surface shows ${pat}`;
+ else head=`${base}, ${P.shot==='three'?'three-quarter view from above':'front view slightly from above'}. The lid top is finished with ${pat}`;
+ return head+ovDesc()+(P.shot==='logo'?'':' '+lg)+persp+ref+' '+inten+avoid+tail;}
+function koSum(){const L=P.cellW,cellH=L/P.ratio;const mode={deboss:'형압',wire:'스티치',relief:'엠보싱',perfline:P.perfDouble?'선 따라 두 줄 타공':'선 따라 타공',negative:'전체 타공·선 비움',halftone:'하프톤 타공',echo:'동심 스티치'}[P.mode];
+ const dist={full:'전체',accent:'포인트',scaled:'단계별 크기'}[P.dist];const keep=P.keepView&&(P.shot==='full'||P.shot==='three');
+ return `현재 설정: ${mode} · ${dist}${P.relOn?' · 사이드 풀림':''}${P.ovOn&&P.ov?' · 오버레이 '+Math.round(P.ovOp*100)+'%':''} · 셀 ${Math.round(L)}×${Math.round(cellH)} mm${P.mode==='wire'&&P.stitchOn?` · 땀 ${+P.stLen.toFixed(2)}mm / 간격 ${+P.stGap.toFixed(2)}mm${P.stSlant?` / 기울기 ${P.stSlant}°`:''}`:''}${isHole(P.mode)?` · 타공 ${P.pitch}mm 간격`:''}${P.mode==='negative'&&P.negGrad?` · 선 쪽 ${Math.round(P.gradMin*100)}%까지 축소`:''}${P.rot?` · 회전 ${P.rot}°`:''}${P.logoOn&&P.trim?` · 로고 트림 ${P.margin}mm`:''}. ${keep?'기존 렌더를 입력 이미지로 넣고 윗면만 바꾸는 프롬프트입니다. ':''}${P.useRef?'이 설정의 PNG를 레퍼런스로 함께 넣어 주세요.':''}`;}
+let promptDirty=false;
+function updatePrompt(force){if(force)promptDirty=false;if(!promptDirty)document.getElementById('prompt').value=genPrompt();
+ document.getElementById('promptSum').textContent=koSum();document.getElementById('dirtyNote').classList.toggle('hide',!promptDirty);}
+document.getElementById('prompt').addEventListener('input',()=>{promptDirty=true;document.getElementById('dirtyNote').classList.remove('hide');});
+document.getElementById('refreshPrompt').onclick=()=>{buildLUT();buildGeo();updatePrompt(true);toast('프롬프트를 새로 생성했습니다');};
+document.getElementById('prompt').addEventListener('copy',()=>recordPrompt(document.getElementById('prompt').value));
+document.getElementById('copyPrompt').onclick=async()=>{const t=document.getElementById('prompt').value;recordPrompt(t);
+ try{await navigator.clipboard.writeText(t);toast('프롬프트를 복사했습니다');}catch(e){const ta=document.getElementById('prompt');ta.focus();ta.select();toast('선택된 프롬프트를 직접 복사해 주세요');}};
+
+/* ---------- view ---------- */
+const view=document.getElementById('view'),status=document.getElementById('status');
+let pending=0;
+function save2(){try{localStorage.setItem('gmatrix-lab',JSON.stringify(P));}catch(e){}}
+function schedule(record){save2();if(record)pushHist();status.textContent='렌더링 중…';cancelAnimationFrame(pending);pending=requestAnimationFrame(()=>setTimeout(draw,0));}
+const vp=document.getElementById('vp'),wrapEl=document.getElementById('wrap');
+function viewRect(){const W=P.lidW,H=P.lidH,fx=-W*.02,fy=-H*.02,fw=W*1.04,fh=H*1.04,z=Math.max(1,P.zoom||1),vw=fw/z,vh=fh/z;
+ const vx=Math.max(fx,Math.min(fx+fw-vw,P.zx*W-vw/2)),vy=Math.max(fy,Math.min(fy+fh-vh,P.zy*H-vh/2));return[vx,vy,vw,vh];}
+function clampCenter(){const[vx,vy,vw,vh]=viewRect();P.zx=(vx+vw/2)/P.lidW;P.zy=(vy+vh/2)/P.lidH;}
+let shown=null,shownCss=0,settle=0;
+function preview(){if(!shown)return;const[vx,vy,vw]=viewRect();const k=shownCss/shown[2],f=shown[2]/vw;
+ view.style.transform=`translate(${-(vx-shown[0])*k*f}px,${-(vy-shown[1])*k*f}px) scale(${f})`;
+ clearTimeout(settle);settle=setTimeout(()=>{syncUI();schedule();},160);}
+function draw(){const t0=performance.now();buildLUT();buildGeo();
+ const avail=Math.max(280,wrapEl.clientWidth-30);const dpr=Math.min(2,window.devicePixelRatio||1);
+ const[vx,vy,vw,vh]=viewRect();const cssW=Math.min(avail,1100);const ppm=cssW*dpr/vw;
+ const cmpRef=CMP.on?getRef():null;if(cmpRef){renderFull(curC,ppm,vx,vy,vw,vh);renderRef(cmpRef,ppm,vx,vy,vw,vh);composite();}else renderFull(view,ppm,vx,vy,vw,vh);view.style.width=cssW+'px';vp.style.width=cssW+'px';vp.style.height=(cssW*vh/vw)+'px';view.style.transform='';shown=[vx,vy,vw,vh];shownCss=cssW;updatePrompt();
+ const cell=P.cellW,hh=cell/P.ratio;
+ status.textContent=`셀 ${cell.toFixed(0)} × ${hh.toFixed(1)} mm · ×${(+P.zoom).toFixed(1)} · ${Math.round(performance.now()-t0)} ms`;cmpSync(!!cmpRef);}
+vp.addEventListener('wheel',e=>{e.preventDefault();const b=vp.getBoundingClientRect();const[vx,vy,vw,vh]=viewRect();
+ const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1),z0=+P.zoom||1,z=Math.max(1,Math.min(40,z0*Math.exp(-dy*(e.ctrlKey?.01:.0015))));if(z===z0)return;
+ const u=(e.clientX-b.left)/b.width,v=(e.clientY-b.top)/b.height,mx=vx+u*vw,my=vy+v*vh,nvw=vw*z0/z,nvh=vh*z0/z;
+ P.zoom=z;P.zx=(mx-u*nvw+nvw/2)/P.lidW;P.zy=(my-v*nvh+nvh/2)/P.lidH;clampCenter();preview();},{passive:false});
+let pan=null;
+vp.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
+vp.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
+vp.addEventListener('pointerdown',e=>{if(e.button!==1)return;e.preventDefault();vp.setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,zx:P.zx,zy:P.zy};view.style.cursor='grabbing';});
+vp.addEventListener('pointermove',e=>{if(!pan)return;const b=vp.getBoundingClientRect();const r=viewRect();
+ P.zx=pan.zx-(e.clientX-pan.x)/b.width*r[2]/P.lidW;P.zy=pan.zy-(e.clientY-pan.y)/b.height*r[3]/P.lidH;clampCenter();preview();});
+for(const ev of['pointerup','pointercancel'])vp.addEventListener(ev,()=>{if(!pan)return;pan=null;view.style.cursor='';});
+view.addEventListener('click',e=>{if(P.zoom<=1)return;const b=vp.getBoundingClientRect();const[vx,vy,vw,vh]=viewRect();
+ P.zx=(vx+(e.clientX-b.left)/b.width*vw)/P.lidW;P.zy=(vy+(e.clientY-b.top)/b.height*vh)/P.lidH;schedule();});
+const ro=new ResizeObserver(()=>schedule());ro.observe(wrapEl);
+
+/* ---------- export ---------- */
+let DL=null;
+(async()=>{try{DL=await window.claude?.use?.('downloads');}catch(e){DL=null;}
+ if(!DL){for(const id of['pngBtn','svgBtn'])document.getElementById(id).classList.add('hide');}})();
+async function save(filename,data){if(!DL){toast('이 화면에서는 저장할 수 없습니다');return;}
+ try{await DL.save({filename,data});toast(filename+' 저장');}catch(e){toast(e&&e.code==='declined'?'저장을 취소했습니다':'저장하지 못했습니다');}}
+const tag=()=>`gmatrix_${CMP.on&&getRef()?'compare_':''}${P.mode}_${P.dist}_${Math.round(P.cellW)}mm`;
+document.getElementById('pngBtn').onclick=()=>{const ppm=+document.getElementById('pngRes').value;buildLUT();buildGeo();
+ const c=exportCanvas(ppm);c.toBlob(b=>save(tag()+'.png',b),'image/png');};
+document.getElementById('svgBtn').onclick=()=>{buildLUT();buildGeo();const W=P.lidW,H=P.lidH,R=Math.min(P.radius,W/2,H/2);
+ const parts=[];const r=logoRect();const m=P.margin;let trim='';
+ if(P.trim&&P.logoOn&&LOGO){let sh;
+  if(P.trimShape==='box')sh=`<rect x="${r.x-m}" y="${r.y-m}" width="${r.w+2*m}" height="${r.h+2*m}" fill="#000"/>`;
+  else if(P.trimShape==='ellipse')sh=`<ellipse cx="${r.x+r.w/2}" cy="${r.y+r.h/2}" rx="${r.w/2*1.12+m}" ry="${r.h/2*1.25+m}" fill="#000"/>`;
+  else{const s=r.w/LOGO.bw;sh=`<g transform="translate(${r.x} ${r.y}) scale(${s}) translate(${-LOGO.bx} ${-LOGO.by})" fill="#000" stroke="#000" stroke-width="${2*m/s}" stroke-linejoin="round">${LOGO.inner.replace(/fill="#fff"/g,'')}</g>`;}
+  trim=`<mask id="trim" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/>${sh}</mask>`;}
+ const mk=trim?' mask="url(#trim)"':'';
+ if(isHole(P.mode)){const hl=holeList();parts.push(`<g id="holes" fill="${P.holeCol}"${mk}>`+hl.map(([x,y,rr])=>`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${rr.toFixed(3)}"/>`).join('')+'</g>');}
+ else if(P.mode==='wire'&&P.stitchOn){const st=stitchList(),f2=v=>v.toFixed(2),w=P.wireW,el=[],ho=[];
+  for(const s of st){const mx=(s[0]+s[2])/2,my=(s[1]+s[3])/2;let hx=(s[2]-s[0])/2,hy=(s[3]-s[1])/2;const l=Math.hypot(hx,hy)||1e-6,op=s[4].toFixed(2);
+   if(P.stShape==='taper'){const nx=-hy/l*w,ny=hx/l*w;el.push(`<path d="M${f2(mx-hx)} ${f2(my-hy)}Q${f2(mx+nx)} ${f2(my+ny)} ${f2(mx+hx)} ${f2(my+hy)}Q${f2(mx-nx)} ${f2(my-ny)} ${f2(mx-hx)} ${f2(my-hy)}Z" opacity="${op}"/>`);}
+   else{const r=Math.max(0,l-w/2)/l;el.push(`<line x1="${f2(mx-hx*r)}" y1="${f2(my-hy*r)}" x2="${f2(mx+hx*r)}" y2="${f2(my+hy*r)}" opacity="${op}"/>`);}
+   if(P.stHoles)ho.push(`<circle cx="${f2(s[0])}" cy="${f2(s[1])}" r="${(P.stHoleD/2).toFixed(3)}"/><circle cx="${f2(s[2])}" cy="${f2(s[3])}" r="${(P.stHoleD/2).toFixed(3)}"/>`);}
+  if(ho.length)parts.push(`<g id="needle-holes" fill="#000" opacity=".7"${mk}>${ho.join('')}</g>`);
+  parts.push(P.stShape==='taper'?`<g id="stitches" fill="${P.lineCol}"${mk}>${el.join('')}</g>`:`<g id="stitches" stroke="${P.lineCol}" stroke-width="${w}" stroke-linecap="round"${mk}>${el.join('')}</g>`);}
+ else{const ls=[];const emit=q=>{if(q.length>1)ls.push('<polyline points="'+q.filter((p,i)=>i%2===0||i===q.length-1).map(p=>p[0].toFixed(2)+','+p[1].toFixed(2)).join(' ')+'"/>');};
+  forEachStrand(pts=>{if(!P.relOn){emit(pts);return;}let run=[];for(const p of pts){if(segKeep(p[0],p[1]))run.push(p);else{emit(run);run=[];}}emit(run);});
+  parts.push(`<g id="strands" fill="none" stroke="${P.lineCol}" stroke-width="${P.mode==='deboss'?P.dbW:P.wireW}" stroke-linejoin="round"${mk}>${ls.join('')}</g>`);}
+ if(P.logoOn&&LOGO){const s=r.w/LOGO.bw;parts.push(`<g id="logo" transform="translate(${r.x} ${r.y}) scale(${s}) translate(${-LOGO.bx} ${-LOGO.by})" fill="${P.logoCol}">${LOGO.inner.replace(/fill="#fff"/g,'')}</g>`);}
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}"><defs><clipPath id="lid"><rect width="${W}" height="${H}" rx="${R}"/></clipPath>${trim}</defs><g clip-path="url(#lid)"><rect width="${W}" height="${H}" fill="${P.leather}"/>${parts.join('')}</g></svg>`;
+ save(tag()+'.svg',svg);};
+document.getElementById('copyImg').onclick=async()=>{
+ try{if(!window.ClipboardItem||!navigator.clipboard?.write)throw 0;
+  const ppm=+document.getElementById('pngRes').value;buildLUT();buildGeo();
+  const c=exportCanvas(ppm);
+  const blob=new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(),'image/png'));
+  await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast(CMP.on&&getRef()?'반반 비교 PNG를 복사했습니다':'PNG 이미지를 복사했습니다 · 비즈컴에 바로 붙여넣기');}
+ catch(e){toast(DL?'이 화면에서는 이미지 복사가 막혀 있습니다 · PNG 저장을 사용해 주세요':'이 화면에서는 이미지 복사가 막혀 있습니다');}};
+document.getElementById('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(P,null,1));toast('설정을 복사했습니다');}catch(e){toast('복사하지 못했습니다');}};
+
+/* ---------- settings + prompt embedded in exported PNG (pixel LSB, centre band) ---------- */
+let CUSTOM_LOGO=null;
+const MAGIC=[71,77,88,49];
+function fnv(b){let h=2166136261;for(let i=0;i<b.length;i++){h^=b[i];h=Math.imul(h,16777619);}return h>>>0;}
+function band(w,h){return[Math.floor(w*.3),Math.floor(w*.7),Math.floor(h*.2),Math.floor(h*.8)];}
+function* slots(w,h){const[x0,x1,y0,y1]=band(w,h);for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const o=(y*w+x)*4;yield o;yield o+1;yield o+2;}}
+function embedData(canvas,obj){const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');const id=ctx.getImageData(0,0,w,h),D=id.data;
+ const body=new TextEncoder().encode(JSON.stringify(obj));const buf=new Uint8Array(12+body.length),dv=new DataView(buf.buffer);
+ buf.set(MAGIC,0);dv.setUint32(4,body.length);dv.setUint32(8,fnv(body));buf.set(body,12);
+ const total=buf.length*8,it=slots(w,h);for(let b=0;b<total;b++){const s=it.next();if(s.done)return false;const o=s.value;D[o]=(D[o]&254)|((buf[b>>3]>>(7-(b&7)))&1);}
+ ctx.putImageData(id,0,0);return true;}
+function extractData(D,w,h){const it=slots(w,h);const read=n=>{const out=new Uint8Array(n);for(let b=0;b<n*8;b++){const s=it.next();if(s.done)return null;out[b>>3]|=(D[s.value]&1)<<(7-(b&7));}return out;};
+ const hd=read(12);if(!hd||MAGIC.some((m,i)=>hd[i]!==m))return null;const dv=new DataView(hd.buffer),len=dv.getUint32(4);if(len>4e6)return null;
+ const body=read(len);if(!body||fnv(body)!==dv.getUint32(8))return null;try{return JSON.parse(new TextDecoder().decode(body));}catch(e){return null;}}
+function exportCanvas(ppm){buildLUT();buildGeo();const c=renderFull(document.createElement('canvas'),ppm,0,0,P.lidW,P.lidH);
+ const p=Object.assign({},P);delete p.zoom;delete p.zx;delete p.zy;
+ const ref=CMP.on?getRef():null;let cmp=null;
+ if(ref){const saved=P;let rc;P=Object.assign({},DEF,ref,{view:saved.view,zoom:saved.zoom,zx:saved.zx,zy:saved.zy});
+  try{buildLUT();buildGeo();rc=renderFull(document.createElement('canvas'),ppm,0,0,saved.lidW,saved.lidH);}finally{P=saved;buildLUT();buildGeo();}
+  const g=c.getContext('2d'),W=c.width,H=c.height,sx=Math.round(CMP.split*W),lw=Math.max(2,Math.round(ppm*.6));
+  if(sx>0)g.drawImage(rc,0,0,sx,H,0,0,sx,H);g.fillStyle='#e7d9b6';g.fillRect(Math.round(sx-lw/2),0,lw,H);
+  const fs=Math.max(12,Math.round(ppm*9)),pad=fs*.45,y=Math.round(H*.07);g.font=`600 ${fs}px Inter,"Noto Sans KR",sans-serif`;g.textBaseline='middle';
+  const tagT=(t,x,right)=>{const w=g.measureText(t).width,bx=right?x-w-pad*2:x;g.fillStyle='rgba(10,12,18,.75)';g.beginPath();g.roundRect(bx,y-fs*.75,w+pad*2,fs*1.5,fs*.35);g.fill();g.fillStyle='#e9e6df';g.fillText(t,bx+pad,y);};
+  if(sx>fs*4)tagT('이전',sx-lw-fs*.5,true);if(W-sx>fs*4)tagT('현재',sx+lw+fs*.5,false);
+  cmp={ref:stripV(ref),split:CMP.split};}
+ recordPrompt(document.getElementById('prompt').value);
+ embedData(c,{v:1,t:Date.now(),p,prompt:document.getElementById('prompt').value,logo:CUSTOM_LOGO,cmp});return c;}
+async function loadFromImage(file){
+ try{const bmp=await createImageBitmap(file,{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+  const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);
+  const data=extractData(g.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+  if(!data||!data.p){toast('설정 정보가 없는 이미지입니다 · 이 도구에서 저장·복사한 원본 PNG만 불러올 수 있습니다',3500);return;}
+  P=Object.assign({},DEF,data.p,{view:P.view,zoom:P.zoom,zx:P.zx,zy:P.zy});
+  CUSTOM_LOGO=data.logo||null;try{await setLogo(CUSTOM_LOGO||DEFAULT_LOGO);}catch(e){}
+  if(data.cmp&&data.cmp.ref){CMP.pin=data.cmp.ref;CMP.pinT=data.t||Date.now();CMP.src='pin';CMP.on=true;if(typeof data.cmp.split==='number')CMP.split=data.cmp.split;saveCmp();}
+  buildLUT();buildGeo();
+  if(typeof data.prompt==='string'){document.getElementById('prompt').value=data.prompt;promptDirty=data.prompt!==genPrompt();}else promptDirty=false;
+  syncUI();schedule(true);
+  toast('이미지의 파라미터와 프롬프트를 불러왔습니다'+(data.cmp?' · 반반 비교 기준 포함':'')+(data.t?' · '+new Date(data.t).toLocaleString('ko-KR'):''),3500);
+ }catch(e){toast('이미지를 읽지 못했습니다');}}
+/* ---------- prompt history (exact) + prompt parser (estimate) ---------- */
+const HK='gmatrix-prompt-hist';
+const normT=t=>(t||'').replace(/\s+/g,' ').trim();
+function promptKey(t){const s=normT(t);return fnv(new TextEncoder().encode(s)).toString(36)+'_'+s.length;}
+function readHist(){try{const h=JSON.parse(localStorage.getItem(HK)||'[]');return Array.isArray(h)?h:[];}catch(e){return[];}}
+function recordPrompt(t){if(!normT(t))return;const k=promptKey(t);let h=readHist().filter(e=>e.k!==k);const p=Object.assign({},P);delete p.zoom;delete p.zx;delete p.zy;
+ h.unshift({k,t:Date.now(),p,logo:CUSTOM_LOGO});if(h.length>150)h=h.slice(0,150);
+ for(;;){try{localStorage.setItem(HK,JSON.stringify(h));break;}catch(e){if(h.length<=1)break;h=h.slice(0,Math.floor(h.length*.7));}}}
+function colorFromName(name,cur){name=(name||'').trim().toLowerCase();if(!name||colorName(cur)===name)return cur;const c0=hex(cur);let best=null,bd=1e9;
+ for(let r=0;r<256;r+=15)for(let g=0;g<256;g+=15)for(let b=0;b<256;b+=15){const h='#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');if(colorName(h)!==name)continue;const d=(r-c0[0])**2+(g-c0[1])**2+(b-c0[2])**2;if(d<bd){bd=d;best=h;}}
+ return best||cur;}
+function parsePrompt(t){t=t.replace(/ On top of it, .*?(?= Keep the | The pattern lies flat)/,'');
+ const s={},found=[],F=re=>t.match(re),n=v=>parseFloat(v),add=l=>found.push(l);let m;
+ if(!/G-Matrix|elongated diamonds/.test(t))return{set:s,found};
+ if(/^Edit the input render only/.test(t)){s.keepView=true;if(!['full','three'].includes(P.shot))s.shot='full';add('샷: 기존 렌더 유지');
+  m=F(/change only the surface of the lid top\. (.+?)\. Apply to the lid top/);if(m)s.basePrompt=m[1].trim()===BASE_DEF?'':m[1].trim();}
+ else if(/^Macro close-up of the lid top/.test(t)){s.shot='close';s.keepView=false;add('샷: 표면 클로즈업');}
+ else if(/^Close-up of the centre of the same luxury trunk lid/.test(t)){s.shot='logo';s.keepView=false;add('샷: 로고 주변');}
+ else if((m=F(/^(.+?), (three-quarter view from above|front view slightly from above)\./))){s.keepView=false;s.shot=m[2].startsWith('three')?'three':'full';s.basePrompt=m[1].trim()===BASE_DEF?'':m[1].trim();add('샷: '+(s.shot==='three'?'3/4 뷰':'전체 샷'));}
+ s.useRef=/Match the attached pattern reference image/.test(t);
+ if(/much weaker than the values above suggest|extremely faint, barely perceptible/.test(t))s.intensity='faint';else if(/very subtle and tone-on-tone/.test(t))s.intensity='subtle';else if(/clearly visible yet refined/.test(t))s.intensity='balanced';else if(/crisp, high-contrast/.test(t))s.intensity='bold';
+ if((m=F(/same luxury trunk(?: lid)? in ([a-z -]+?) nappa leather/)))s.leather=colorFromName(m[1],P.leather);
+ if((m=F(/each about ([\d.]+) mm wide and ([\d.]+) mm tall \(([\d.]+):1\)/))){s.cellW=n(m[1]);s.ratio=n(m[3]);add(`셀 ${m[1]}×${m[2]} mm`);}
+ if(/softly curved lens-shaped/.test(t)){if(!(P.curve>.5))s.curve=.8;}
+ else if(/straight-edged, with only the tips slightly rounded/.test(t)){if(P.curve>.5)s.curve=0;if(!(P.round>.02))s.round=.035;}
+ else if(/sharp, straight-edged/.test(t)){if(P.curve>.5)s.curve=0;s.round=0;}
+ if((m=F(/short horizontal bond with a ([\d.]+) mm gap/))){s.gap=n(m[1]);if(!(P.bond>.015))s.bond=.08;}
+ else if(/short horizontal bond/.test(t)){s.gap=0;if(!(P.bond>.015))s.bond=.08;}else if(/meet point to point/.test(t))s.bond=0;
+ if(/blind-debossed/.test(t)){s.mode='deboss';if((m=F(/pressed groove about ([\d.]+) mm wide/)))s.dbW=n(m[1]);m=F(/two parallel grooves ([\d.]+) mm apart/);s.dbDouble=!!m;if(m)s.dbSep=n(m[1]);
+  if(/slightly darker than the surrounding/.test(t)){if(!(P.dbTone>.08))s.dbTone=.22;}else if(/same tone as the leather/.test(t))s.dbTone=0;
+  if(/gently raised along both edges/.test(t)){if(!(P.dbShoulder>.2))s.dbShoulder=.3;}else s.dbShoulder=Math.min(P.dbShoulder,.15);add('방식: 형압');}
+ else if(/embossed relief only/.test(t)){s.mode='relief';add('방식: 엠보싱');}
+ else if(/micro-perforation over the whole surface/.test(t)){s.mode='negative';
+  if((m=F(/holes about ([\d.]+) mm in diameter at ([\d.]+) mm pitch, (staggered hex grid|square grid)/))){s.dia=n(m[1]);s.pitch=n(m[2]);s.grid=m[3].startsWith('square')?'square':'hex';}
+  if((m=F(/solid leather bands about ([\d.]+) mm wide/))){s.negStyle='band';s.bandW=n(m[1]);}
+  if((m=F(/two thin unperforated lines about ([\d.]+) mm wide and ([\d.]+) mm apart/))){s.negStyle='double';s.dblW=n(m[1]);s.dblOff=n(m[2])/2;}
+  m=F(/graded in size: about ([\d.]+) mm in the middle of the diamond, shrinking smoothly( \(staying small for longer near the lines\)| \(shrinking only right at the lines\))? (until they disappear|to about ([\d.]+) mm) next to the unperforated lines over a distance of about ([\d.]+) mm/);
+  if(m){s.negGrad=true;const d0=n(m[1])||s.dia||P.dia;s.gradMin=m[4]?Math.min(1,n(m[4])/d0):0;s.gradCurve=m[2]?(m[2].includes('staying')?1.6:.6):1;s.gradRange=n(m[5]);}else s.negGrad=false;
+  add('방식: 전체 타공·선 비움');}
+ else if(/halftone micro-perforation field/.test(t)){s.mode='halftone';if((m=F(/\((staggered hex grid|square grid), ([\d.]+) mm pitch\)/))){s.grid=m[1].startsWith('square')?'square':'hex';s.pitch=n(m[2]);}
+  if((m=F(/Holes are largest, about ([\d.]+) mm/)))s.maxDia=n(m[1]);add('방식: 하프톤 타공');}
+ else if(/rows? of micro-perforation holes about/.test(t)){s.mode='perfline';if((m=F(/micro-perforation holes about ([\d.]+) mm in diameter/)))s.dia=n(m[1]);
+  m=F(/the two rows ([\d.]+) mm apart/);s.perfDouble=!!m;if(m){s.perfSep=n(m[1]);s.perfStag=/holes of the two rows staggered/.test(t);}
+  if((m=F(/spaced ([\d.]+) mm apart along/)))s.pitch=n(m[1]);add('방식: 선 따라 타공');}
+ else if(/thinner inner stitch line/.test(t)){s.mode='echo';s.echo2=/two thinner inner stitch lines/.test(t)?(P.echo2||.24):0;if((m=F(/tone-on-tone ([a-z -]+?) stitching/)))s.lineCol=colorFromName(m[1],P.lineCol);add('방식: 동심 스티치');}
+ else if(/thread stitching|metal wires?\b/.test(t)){s.mode='wire';
+  if((m=F(/fine ([a-z -]+?) (?:thread stitching|metal wires?)/)))s.lineCol=colorFromName(m[1],P.lineCol);
+  if((m=F(/(?:thread about|each|wire,) ([\d.]+) mm thick/)))s.wireW=n(m[1]);
+  m=F(/the two rows ([\d.]+) mm apart|thick and ([\d.]+) mm apart/);s.wireDouble=!!m;if(m)s.wireSep=n(m[1]||m[2]);
+  m=F(/each stitch about ([\d.]+) mm long with (?:about ([\d.]+) mm of bare leather|no gap)/);s.stitchOn=!!m;
+  if(m){s.stLen=n(m[1]);s.stGap=m[2]?n(m[2]):0;const sl=F(/slanted about ([\d.]+) degrees/);s.stSlant=sl?(P.stSlant<0?-1:1)*n(sl[1]):0;
+   s.stShape=/tapering to pointed ends/.test(t)?'taper':'round';s.stHoles=/needle holes visible/.test(t);if(s.wireDouble)s.stStag=/offset by half a stitch/.test(t);
+   s.stShade=/satin sheen/.test(t)?(P.stShade>.3?P.stShade:.6):Math.min(P.stShade,.3);}
+  add('방식: 스티치'+(s.stitchOn?` (땀 ${s.stLen}/${s.stGap} mm)`:''));}
+ if(/covers the entire lid top evenly/.test(t)){s.dist='full';add('분포: 전체');}
+ else if((m=F(/accent cluster on the( left| right)? (rear|front|middle) part of the lid: (\d+) diamonds long and (\d+) staggered rows tall/))){s.dist='accent';s.accCells=+m[3];s.accRows=+m[4]+1;
+  const bx=m[1]?m[1].trim():'',cx=P.accX<.4?'left':P.accX>.6?'right':'';if(bx!==cx)s.accX=bx==='left'?.3:bx==='right'?.7:.5;
+  const cy=P.accY<.4?'rear':P.accY>.6?'front':'middle';if(m[2]!==cy)s.accY=m[2]==='rear'?.3:m[2]==='front'?.7:.5;add('분포: 포인트');}
+ else if((m=F(/step down in size from the centre toward both ends of the lid \(([a-z, ]+) size\)/))){s.dist='scaled';s.scTiers=m[1].split(',').length;add('분포: 단계별');}
+ m=F(/rotated about (\d+) degrees/);s.rot=m?(P.rot<0?-1:1)*n(m[1]):0;if(m)add(`회전 ${m[1]}°`);
+ s.fade=/strongest at the lid edges/.test(t)?'edge':/strongest at the centre and fades/.test(t)?'center':/strongest at the left and right ends/.test(t)?'side':'none';
+ if(s.fade!=='none'&&!(P.fadeAmt>.05))s.fadeAmt=1;
+ m=F(/stops about (\d+) mm inside the lid edge( with a soft transition)?/);s.inset=m?n(m[1]):0;if(m){s.insetSoft=m[2]?(P.insetSoft>2?P.insetSoft:10):0;add(`여백 ${m[1]} mm`);}
+ m=F(/gradually loosens toward (the left and right ends of the lid|the front and rear edges of the lid|all edges of the lid), starting about (\d+)% of the way out/);
+ if(m){s.relOn=true;s.relDir=m[1].includes('left')?'x':m[1].includes('front')?'y':'xy';s.relStart=n(m[2])/100;s.relBreak=/drop out one by one/.test(t)?(P.relBreak>.05?P.relBreak:.8):0;
+  s.relFade=/shallower and fainter|lines become fainter/.test(t)?(P.relFade>.05?P.relFade:.5):0;s.relEnd=/almost plain leather at the very ends/.test(t)?(P.relEnd<=1.02?P.relEnd:1):1.2;add('사이드 풀림');}else s.relOn=false;
+ m=F(/Keep the ([a-z -]+?) winged emblem with the "One of One" script logo (at the centre of the lid|on the (rear|front|middle)( left| right)? of the lid) exactly as it is \(about (\d+) mm wide\)/);
+ if(m){s.logoOn=true;s.logoCol=colorFromName(m[1],P.logoCol);s.logoW=n(m[5]);
+  if(m[2].startsWith('at the centre')){if(!(Math.abs(P.logoX-.5)<.08&&Math.abs(P.logoY-.5)<.1)){s.logoX=.5;s.logoY=.46;}}
+  else{const by=m[3],bx=m[4]?m[4].trim():'',cy=P.logoY<.4?'rear':P.logoY>.6?'front':'middle',cx=P.logoX<.4?'left':P.logoX>.6?'right':'';
+   if(by!==cy)s.logoY=by==='rear'?.3:by==='front'?.7:.5;if(bx!==cx)s.logoX=bx==='left'?.3:bx==='right'?.7:.5;}
+  const tm=F(/the pattern stops about (\d+) mm away from it, leaving a clean plain margin (that follows the logo outline|shaped as a rounded rectangle|shaped as an oval)/);
+  if(tm){s.trim=true;s.margin=n(tm[1]);s.trimShape=tm[2].startsWith('that')?'contour':tm[2].includes('rectangle')?'box':'ellipse';}else s.trim=false;
+  add(`로고 ${s.logoW} mm${s.trim?` · 트림 ${s.margin} mm`:''}`);}
+ else if(s.shot!=='logo')s.logoOn=false;
+ return{set:s,found};}
+async function applyRestore(np,logo,text){P=Object.assign({},DEF,np,{view:P.view,zoom:P.zoom,zx:P.zx,zy:P.zy});
+ if(logo!==undefined){CUSTOM_LOGO=logo||null;try{await setLogo(CUSTOM_LOGO||DEFAULT_LOGO);}catch(e){}}
+ buildLUT();buildGeo();const same=normT(text)===normT(genPrompt());document.getElementById('prompt').value=text;promptDirty=!same;syncUI();schedule(true);return same;}
+async function restoreFromPrompt(text){text=(text||'').trim();const info=document.getElementById('restoreInfo');
+ if(!text){toast('프롬프트 칸에 예전 프롬프트를 붙여넣어 주세요');return;}
+ const h=readHist().find(e=>e.k===promptKey(text));
+ if(h&&h.p){await applyRestore(h.p,h.logo,text);info.textContent=`기록 일치: ${new Date(h.t).toLocaleString('ko-KR')}에 만든 프롬프트의 전체 설정을 그대로 복원했습니다.`;info.classList.remove('hide');toast('프롬프트 기록에서 설정을 정확히 복원했습니다',3000);return;}
+ const r=parsePrompt(normT(text));
+ if(!r.found.length){toast('G-Matrix Pattern Lab 프롬프트로 인식하지 못했습니다',3000);return;}
+ const same=await applyRestore(Object.assign({},P,r.set),undefined,text);
+ info.textContent=`문장에서 추정 복원: ${r.found.join(' · ')}. ${same?'복원한 설정으로 다시 만든 프롬프트가 원문과 일치합니다.':'다시 만든 프롬프트가 원문과 완전히 같지는 않습니다(예전 문장 틀이거나 직접 수정한 문장).'} 색은 이름으로만 추정했고, 모서리 둥글기·선 진하기·패턴 이동·트렁크 크기 등 문장에 없는 값은 현재 값을 유지했습니다.`;
+ info.classList.remove('hide');toast('프롬프트 문장에서 설정을 추정 복원했습니다',3000);}
+document.getElementById('restorePrompt').onclick=()=>restoreFromPrompt(document.getElementById('prompt').value);
+document.addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
+ if(it){e.preventDefault();loadFromImage(it.getAsFile());return;}
+ const a=document.activeElement;if(a&&/TEXTAREA|INPUT|SELECT/.test(a.tagName))return;
+ const t=e.clipboardData?.getData('text')||'';if(/G-Matrix|elongated diamonds/.test(t)){e.preventDefault();restoreFromPrompt(t);}});
+{const wr=wrapEl;
+ wr.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();wr.classList.add('drop');}});
+ wr.addEventListener('dragleave',()=>wr.classList.remove('drop'));
+ wr.addEventListener('drop',e=>{e.preventDefault();wr.classList.remove('drop');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)loadFromImage(f);});}
+document.getElementById('loadImgBtn').onclick=()=>document.getElementById('loadImgFile').click();
+document.getElementById('loadImgFile').onchange=e=>{const f=e.target.files[0];if(f)loadFromImage(f);e.target.value='';};
+
+/* ---------- A/B split compare ---------- */
+const curC=document.createElement('canvas'),refC=document.createElement('canvas');
+const CMP=Object.assign({on:false,src:'pin',pin:null,pinT:0,split:.5},(()=>{try{return JSON.parse(localStorage.getItem('gmatrix-cmp')||'{}')||{};}catch(e){return{};}})());
+const saveCmp=()=>{try{localStorage.setItem('gmatrix-cmp',JSON.stringify(CMP));}catch(e){}};
+const stripV=o=>{const c=Object.assign({},o);delete c.zoom;delete c.zx;delete c.zy;delete c.view;return c;};
+const canon=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));
+function getRef(){if(CMP.src==='prev'){const cur=canon(stripV(P));for(let k=hi;k>=0;k--){let o;try{o=stripV(JSON.parse(hist[k]));}catch(e){continue;}if(canon(o)!==cur)return o;}return null;}return CMP.pin;}
+let refKey='';
+function renderRef(rp,ppm,vx,vy,vw,vh){const saved=P,rP=Object.assign({},DEF,rp,{view:saved.view,zoom:saved.zoom,zx:saved.zx,zy:saved.zy});
+ const key=canon(rP)+'|'+[ppm,vx,vy,vw,vh].map(v=>(+v).toFixed(4)).join(',')+'|'+(LOGO?LOGO.bw:0);if(key===refKey&&refC.width)return;
+ P=rP;try{buildLUT();buildGeo();renderFull(refC,ppm,vx,vy,vw,vh);}finally{P=saved;buildLUT();buildGeo();}refKey=key;}
+function composite(){if(!CMP.on||!curC.width||!refC.width)return;if(view.width!==curC.width||view.height!==curC.height){view.width=curC.width;view.height=curC.height;}
+ const g=view.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,view.width,view.height);g.drawImage(curC,0,0);
+ const sx=Math.round(CMP.split*view.width);if(sx>0)g.drawImage(refC,0,0,sx,refC.height,0,0,sx,refC.height);}
+function cmpSync(active){document.getElementById('cmpUI').classList.toggle('hide',!active);
+ document.getElementById('copyImg').textContent=active?'반반 이미지 클립보드에 복사':'이미지 클립보드에 복사';document.getElementById('pngBtn').textContent=active?'반반 PNG 저장':'PNG 저장';
+ document.getElementById('svgBtn').title=active?'SVG는 현재 패턴만 저장됩니다':'';document.getElementById('cmpBtn').classList.toggle('on',CMP.on);
+ for(const id of['cmpSrc','swapBtn'])document.getElementById(id).classList.toggle('hide',!CMP.on);
+ document.getElementById('swapBtn').disabled=CMP.src!=='pin'||!CMP.pin;document.getElementById('cmpSrc').value=CMP.src;
+ document.getElementById('cmpLine').style.left=(CMP.split*100)+'%';document.getElementById('cmpGrip').setAttribute('aria-valuenow',Math.round(CMP.split*100));
+ document.getElementById('cmpInfo').textContent=!CMP.on?'':!active?(CMP.src==='prev'?'비교할 직전 설정이 없습니다':'비교 기준이 없습니다'):
+  (CMP.src==='pin'?`왼쪽: ${CMP.pinT?new Date(CMP.pinT).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+'에 ':''}고정한 기준`:'왼쪽: 직전 설정')+` · 오른쪽: 현재 · 경계 ${Math.round(CMP.split*100)}%`;}
+function pinNow(src){CMP.pin=stripV(src||P);CMP.pinT=Date.now();CMP.src='pin';saveCmp();}
+document.getElementById('cmpBtn').onclick=()=>{CMP.on=!CMP.on;
+ if(CMP.on&&CMP.src==='pin'&&!CMP.pin){CMP.src='prev';const pv=getRef();pinNow(pv||P);toast(pv?'직전 설정을 비교 기준으로 고정했습니다':'지금 패턴을 기준으로 고정했습니다 · 설정을 바꾸면 왼쪽과 비교됩니다',3000);}
+ saveCmp();schedule();};
+document.getElementById('pinBtn').onclick=()=>{pinNow();CMP.on=true;saveCmp();toast('지금 패턴을 비교 기준으로 고정했습니다',2500);schedule();};
+document.getElementById('cmpSrc').onchange=e=>{CMP.src=e.target.value;saveCmp();schedule();};
+document.getElementById('swapBtn').onclick=()=>{if(!CMP.pin)return;const old=stripV(P);P=Object.assign({},DEF,CMP.pin,{view:P.view,zoom:P.zoom,zx:P.zx,zy:P.zy});CMP.pin=old;CMP.pinT=Date.now();saveCmp();syncUI();schedule(true);toast('기준과 현재를 바꿨습니다');};
+{const line=document.getElementById('cmpLine'),grip=document.getElementById('cmpGrip');let drag=false;
+ const setX=cx=>{const b=vp.getBoundingClientRect();CMP.split=Math.max(0,Math.min(1,(cx-b.left)/b.width));composite();cmpSync(true);};
+ for(const el of[grip,line]){el.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();drag=true;el.setPointerCapture(e.pointerId);setX(e.clientX);});
+  el.addEventListener('pointermove',e=>{if(drag)setX(e.clientX);});
+  el.addEventListener('pointerup',()=>{if(drag){drag=false;saveCmp();}});el.addEventListener('pointercancel',()=>{drag=false;});
+  el.addEventListener('click',e=>e.stopPropagation());}
+ grip.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const d=e.shiftKey?.1:.02;
+  CMP.split=Math.max(0,Math.min(1,CMP.split+(e.key==='ArrowLeft'?-d:d)));composite();cmpSync(true);saveCmp();});}
+
+/* ---------- overlay layer (second pattern composited on top) ---------- */
+const SHARED=new Set(['view','zoom','zx','zy','lidW','lidH','radius','edgeW','edgeDark','edgeLight','dome','leather','grain','logoOn','logoX','logoY','logoW','logoCol','trim','trimShape','margin','shot','intensity','basePrompt','keepView','useRef','ov','ovOn','ovOp']);
+const OV_DEF={mode:'wire',dist:'accent',cellW:300,ratio:2.6,accCells:2,accRows:3,accX:.5,accY:.5,accTip:.04,wireDouble:true,wireSep:1.6,wireW:.55,lineOp:.9,lineCol:'#e4e1da',stitchOn:true,stLen:4,stGap:1.6,stHoles:false,stShade:.4,fade:'center',fadeAmt:.85};
+const OV_HIDE_SEC=['로고 · 트림','트렁크 윗면 형태'];
+let EDIT='base';
+function pickPat(o){const r={};for(const k of Object.keys(DEF))if(!SHARED.has(k))r[k]=o[k];return r;}
+function edOv(){return EDIT==='ov'&&!!P.ovOn&&!!P.ov;}
+function TGT(){return edOv()?P.ov:P;}
+const STRUCT=['cellW','ratio','bond','gap','round','curve','rot','offX','offY','dist','accCells','accRows','accX','accY','accTip','scCenter','scPer','scTiers'];
+function ovP(base){const o=Object.assign(pickPat(DEF),base.ov||{});for(const k of SHARED)delete o[k];
+ if(o.ovFollow){for(const k of STRUCT)o[k]=base[k];o._sel={mode:o.ovSel,n:o.ovN,step:o.ovStep,dir:o.ovDir,cx:o.ovCX,cy:o.ovCY};}
+ return Object.assign({},base,o,{ov:null,ovOn:false});}
+function ovFollowDesc(o,op){const lc=colorName(o.lineCol),ord=n=>n===2?'second':n===3?'third':n+'th';
+ const ex={wire:`${o.wireDouble?'two parallel rows of':'a single row of'} fine ${lc} thread stitching (thread about ${mm(o.wireW)}${o.stitchOn?`, stitches about ${mm(o.stLen)} long with ${mm(o.stGap)} gaps`:''})`,deboss:`a crisp debossed groove about ${mm(o.dbW)} wide`,relief:'a soft embossed crease',perfline:`a row of micro-perforation holes about ${mm(o.dia)} in diameter at ${mm(o.pitch)} pitch`,echo:`tone-on-tone ${lc} stitching`,negative:'a line of micro-perforation',halftone:'a line of micro-perforation'}[o.mode];
+ const dir={both:'in both diagonal directions',pos:'running down to the right',neg:'running up to the right'}[o.ovDir];
+ const at=Math.abs(o.ovCX-.5)<.08&&Math.abs(o.ovCY-.5)<.1?'the centre of the lid':'an off-centre point of the lid';
+ const sel=o.ovSel==='all'?`${o.ovStep>1?`every ${ord(o.ovStep)} long diagonal line`:'every long diagonal line'} of the mesh ${dir}`:`${o.ovN} adjacent long diagonal line${o.ovN>1?'s':''} of the mesh ${dir}${o.ovStep>1?` (every ${ord(o.ovStep)} line)`:''}, crossing at ${at},`;
+ const fd={edge:'strongest at the lid edges and fading toward the centre',center:'strongest where they cross and fading out toward their ends',side:'strongest at the left and right ends and fading toward the centre'}[o.fade];
+ return ` On top of it, ${sel} are traced exactly along the existing mesh lines and emphasised with ${ex}${fd&&o.fadeAmt>.05?`, ${fd}`:''}${op<.95?`, at about ${Math.round(op*100)}% strength`:''}; the rest of the mesh stays unchanged.`;}
+function drawLogo(ctx,ppm,vx,vy){if(!(P.logoOn&&LOGO))return;const cw=ctx.canvas.width,chh=ctx.canvas.height,r=logoRect(),c=document.createElement('canvas');c.width=cw;c.height=chh;const g=c.getContext('2d');
+ g.setTransform(ppm,0,0,ppm,-vx*ppm,-vy*ppm);g.drawImage(LOGO.img,r.x,r.y,r.w,r.h);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-in';g.fillStyle=P.logoCol;g.fillRect(0,0,cw,chh);ctx.drawImage(c,0,0);}
+function renderFull(cv,ppm,vx,vy,vw,vh){if(!(P.ovOn&&P.ov))return render(cv,ppm,vx,vy,vw,vh);
+ const base=P;render(cv,ppm,vx,vy,vw,vh,true);const op=ovP(base),bl=Object.assign({},op,{mode:'wire',stitchOn:false,lineOp:0,relOn:false,inset:1e4,insetSoft:0});
+ const a=document.createElement('canvas'),b=document.createElement('canvas');
+ try{P=op;buildLUT();buildGeo();render(a,ppm,vx,vy,vw,vh,true);P=bl;buildLUT();buildGeo();render(b,ppm,vx,vy,vw,vh,true);}finally{P=base;buildLUT();buildGeo();}
+ const g=cv.getContext('2d'),w=cv.width,h=cv.height,B=g.getImageData(0,0,w,h),D=B.data,A=a.getContext('2d').getImageData(0,0,w,h).data,Z=b.getContext('2d').getImageData(0,0,w,h).data,k=base.ovOp;
+ for(let i=0;i<D.length;i+=4){if(!D[i+3])continue;D[i]+=(A[i]-Z[i])*k;D[i+1]+=(A[i+1]-Z[i+1])*k;D[i+2]+=(A[i+2]-Z[i+2])*k;}
+ g.putImageData(B,0,0);drawLogo(g,ppm,vx,vy);return cv;}
+function ovDesc(){if(!(P.ovOn&&P.ov))return'';const base=P,mo=ovP(base);if(mo.ovFollow)return ovFollowDesc(mo,base.ovOp);let d='';P=mo;try{d=patternDesc();}finally{P=base;}
+ return ` On top of it, a second overlay layer is added: ${d}${base.ovOp<.95?` This overlay layer is softened to about ${Math.round(base.ovOp*100)}% strength.`:''}`;}
+panel.insertAdjacentHTML('afterbegin',`<div id="layerBox" style="padding:12px 16px;border-bottom:1px solid var(--line)">
+ <label class="chk" style="margin:0 0 8px"><input type="checkbox" id="ovOnChk">오버레이 레이어 사용 (패턴 위에 두 번째 패턴 겹치기)</label>
+ <div id="ovCtl"><div class="seg" id="editSeg" style="display:flex;width:100%"><button data-e="base" style="flex:1">바탕 패턴 편집</button><button data-e="ov" style="flex:1">오버레이 편집</button></div>
+ <div class="row" style="margin-top:8px"><label for="ovOpR">오버레이 진하기</label><input type="range" id="ovOpR" min="0" max="1" step="0.01"><span class="num"><input type="number" id="ovOpN" step="1" aria-label="오버레이 진하기 값"><span>%</span></span></div>
+ <button id="ovCopyBtn" style="min-height:34px;font-size:12.5px;padding:6px 10px">바탕 패턴 설정을 오버레이로 복사</button>
+ <p class="note">오버레이 편집 중에는 아래 패널과 프리셋이 오버레이 패턴에 적용됩니다. 가죽·로고·트렁크 형태는 바탕과 공유합니다.</p></div></div>`);
+function syncUI(){const base=P,eo=edOv();OV_EDITING=eo;if(eo)P=ovP(base);try{syncUI0();}finally{P=base;}
+ if(eo&&ovP(base).ovFollow){C.forEach(([t],i)=>{if(t==='구조')panel.querySelector(`[data-sec="${i}"]`).classList.add('hide');});for(const k of STRUCT){const el=panel.querySelector(`[data-k="${k}"]`);if(el)el.classList.add('hide');}}
+ panel.classList.toggle('ovEdit',eo);
+ if(eo){C.forEach(([t],i)=>{if(OV_HIDE_SEC.includes(t))panel.querySelector(`[data-sec="${i}"]`).classList.add('hide');});for(const k of['leather','grain'])panel.querySelector(`[data-k="${k}"]`).classList.add('hide');}
+ layerSync();}
+function layerSync(){const on=!!P.ovOn;document.getElementById('alphaBtn').textContent=on&&P.ov?'오버레이만 투명 PNG':'패턴만 투명 PNG';document.getElementById('ovOnChk').checked=on;document.getElementById('ovCtl').classList.toggle('hide',!on);
+ for(const b of document.querySelectorAll('#editSeg button'))b.classList.toggle('on',b.dataset.e===(edOv()?'ov':'base'));
+ document.getElementById('ovOpR').value=P.ovOp;const n=document.getElementById('ovOpN');if(document.activeElement!==n)n.value=Math.round(P.ovOp*100);}
+document.getElementById('ovOnChk').onchange=e=>{P.ovOn=e.target.checked;if(P.ovOn&&!P.ov)P.ov=Object.assign(pickPat(DEF),OV_DEF);
+ if(P.ovOn){EDIT='ov';toast('오버레이를 켰습니다 · 패널이 오버레이 패턴을 편집합니다',3000);}else EDIT='base';syncUI();schedule(true);};
+document.getElementById('editSeg').onclick=e=>{const v=e.target.dataset.e;if(!v||(v==='ov'&&!P.ovOn))return;EDIT=v;syncUI();};
+const setOvOp=v=>{P.ovOp=Math.max(0,Math.min(1,v));syncUI();schedule(true);};
+document.getElementById('ovOpR').oninput=e=>setOvOp(+e.target.value);
+document.getElementById('ovOpN').oninput=e=>{const v=parseFloat(e.target.value);if(!isNaN(v))setOvOp(v/100);};
+document.getElementById('ovCopyBtn').onclick=()=>{P.ov=pickPat(P);P.ovOn=true;EDIT='ov';syncUI();schedule(true);toast('바탕 패턴 설정을 오버레이로 복사했습니다');};
+
+/* ---------- pattern-only transparent PNG (two-background alpha extraction) ---------- */
+function renderLayerAlpha(lp,ppm,op){const saved=P,W=saved.lidW,H=saved.lidH;
+ const mk=bg=>Object.assign({},lp,{leather:bg,grain:0,edgeDark:0,edgeLight:0,dome:0,ov:null,ovOn:false,view:saved.view});
+ const a=document.createElement('canvas'),b=document.createElement('canvas');
+ try{P=mk('#000000');buildLUT();buildGeo();render(a,ppm,0,0,W,H,true);P=mk('#ffffff');buildLUT();buildGeo();render(b,ppm,0,0,W,H,true);}finally{P=saved;buildLUT();buildGeo();}
+ const w=a.width,h=a.height,A=a.getContext('2d').getImageData(0,0,w,h),D=A.data,Wd=b.getContext('2d').getImageData(0,0,w,h).data;
+ for(let i=0;i<D.length;i+=4){const a0=D[i+3];if(!a0)continue;const dw=(Wd[i]-D[i]+Wd[i+1]-D[i+1]+Wd[i+2]-D[i+2])/3;let al=1-dw/255;al=al<0?0:al>1?1:al;
+  if(al<.004){D[i]=D[i+1]=D[i+2]=D[i+3]=0;continue;}D[i]=D[i]/al;D[i+1]=D[i+1]/al;D[i+2]=D[i+2]/al;D[i+3]=Math.round(al*a0*op);}
+ const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(A,0,0);return c;}
+document.getElementById('alphaBtn').onclick=async()=>{const ppm=+document.getElementById('pngRes').value,ov=!!(P.ovOn&&P.ov);
+ const c=renderLayerAlpha(ov?ovP(P):P,ppm,ov?P.ovOp:1),name=`gmatrix_${ov?'overlay':'pattern'}_only_${Math.round(P.cellW)}mm.png`;
+ const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+ if(DL){save(name,blob);return;}
+ try{if(!window.ClipboardItem||!navigator.clipboard?.write)throw 0;await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('배경 없는 PNG를 클립보드에 복사했습니다');}catch(e){toast('이 화면에서는 저장·복사가 막혀 있습니다');}};
+
+syncUI();
+setLogo(DEFAULT_LOGO).then(()=>schedule(),()=>schedule());
+schedule();
+}
+</script>
+</body>
+</html>
